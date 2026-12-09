@@ -5,12 +5,22 @@ Android aplikace, která zobrazuje aktuální data z meteostanice Weather Underg
 
 ## Jak získat APK
 
-1. Na GitHubu otevři záložku **Actions** → poslední běh „Sestavení APK“.
-2. Dole v sekci **Artifacts** stáhni `meteostanice-apk` (zip s `app-debug.apk`).
-3. APK pošli do telefonu a nainstaluj (Android se zeptá na povolení instalace z neznámých zdrojů).
+V telefonu otevři odkaz
+https://github.com/Multipas42/meteostanice/releases/download/nejnovejsi/meteostanice.apk
+a stažený soubor nainstaluj (Android se zeptá na povolení instalace z neznámých zdrojů).
+Odkaz vede vždy na poslední sestavení.
 
 APK je podepsané pevným ladicím klíčem (`debug.keystore`), takže každá nová verze
 jde nainstalovat přes starou bez odinstalace.
+
+## Co aplikace umí
+
+- Aktuální data stanice z veřejné stránky Weather Underground (teplota, pocitová, rosný bod,
+  vlhkost, vítr s nárazy a směrem, srážky, tlak, UV, sluneční záření), v metrických jednotkách.
+- Obnova podle nastaveného intervalu (výchozí 5 min), jen když je aplikace otevřená; ruční obnova stažením dolů.
+- Červený pruh s důvodem, když se data nedaří načíst; upozornění, když stanice neposílá data.
+- Podbarvení dlaždic srážek a větru podle hodnot.
+- Nastavení: zdroj, interval, jednotka větru (m/s, km/h, obojí), práh offline, API klíč, stanice.
 
 ## Technologie
 
