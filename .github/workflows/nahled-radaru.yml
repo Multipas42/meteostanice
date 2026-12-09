@@ -1,5 +1,7 @@
 name: Náhled radaru
 on:
+  push:
+    paths: ["tools/radar_preview.py", ".github/workflows/nahled-radaru.yml"]
   workflow_dispatch:
     inputs:
       sirka_km:
@@ -11,4 +13,4 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: pip install pillow
-      - run: python3 tools/radar_preview.py "${{ inputs.sirka_km }}"
+      - run: python3 tools/radar_preview.py "${{ inputs.sirka_km || '17' }}"
