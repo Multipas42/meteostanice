@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Row
@@ -52,6 +53,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import cz.meteostanice.app.BuildConfig
+import cz.meteostanice.app.domain.Commute
 import cz.meteostanice.app.data.update.UpdateStatus
 import cz.meteostanice.app.domain.BikeColor
 import cz.meteostanice.app.domain.BikeIndicator
@@ -428,13 +430,23 @@ private fun withBoldSeparator(text: String): AnnotatedString {
     }
 }
 
-/** Výrazná šipka ve kruhu, otočená tam, kam vítr fouká. Sever (S) je nahoře. */
+/**
+ * Výrazná šipka ve kruhu, otočená tam, kam vítr fouká. Sever (S) je nahoře.
+ * Na kružnici jsou značky směru cesty: 💼 do práce, 🏠 domů.
+ * Šipka mířící ke značce = cestou tím směrem vítr v zádech.
+ */
 @Composable
 private fun WindArrow(deg: Float) {
     val arrow = MaterialTheme.colorScheme.primary
     val ring = MaterialTheme.colorScheme.outline
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Text("S", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    val markRadius = 46.dp
+    Box(Modifier.size(112.dp), contentAlignment = Alignment.Center) {
+        Text(
+            "S",
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.offset(y = -markRadius),
+        )
         Canvas(Modifier.size(72.dp)) {
             val r = size.minDimension / 2
             drawCircle(ring, radius = r - 2.dp.toPx(), style = Stroke(width = 2.dp.toPx()))
@@ -461,7 +473,23 @@ private fun WindArrow(deg: Float) {
                 drawPath(head, arrow)
             }
         }
+        CompassMark("💼", Commute.TO_WORK_DEG, markRadius)
+        CompassMark("🏠", Commute.TO_HOME_DEG, markRadius)
     }
+}
+
+/** Značka na kružnici v daném azimutu (0° nahoře, po směru hodinek). */
+@Composable
+private fun CompassMark(icon: String, bearingDeg: Float, radius: androidx.compose.ui.unit.Dp) {
+    val a = Math.toRadians(bearingDeg.toDouble())
+    Text(
+        icon,
+        fontSize = 18.sp,
+        modifier = Modifier.offset(
+            x = radius * kotlin.math.sin(a).toFloat(),
+            y = -radius * kotlin.math.cos(a).toFloat(),
+        ),
+    )
 }
 
 @Preview(showBackground = true, heightDp = 900)
