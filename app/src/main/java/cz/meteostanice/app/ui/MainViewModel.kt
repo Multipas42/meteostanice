@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import cz.meteostanice.app.data.WeatherRepository
 import cz.meteostanice.app.data.forecast.ForecastRepository
+import cz.meteostanice.app.data.update.UpdateStatus
 import cz.meteostanice.app.settings.AppSettings
 import cz.meteostanice.app.settings.SettingsRepository
 import kotlinx.coroutines.coroutineScope
@@ -31,6 +32,7 @@ class MainViewModel(
     private val repository: WeatherRepository,
     private val forecastRepository: ForecastRepository,
     settingsFlow: Flow<AppSettings>,
+    private val checkLatest: (suspend () -> UpdateStatus)? = null,
     private val clock: () -> Instant = Instant::now,
     private val zone: ZoneId = ZoneId.systemDefault(),
 ) : ViewModel() {
@@ -55,7 +57,23 @@ class MainViewModel(
         )
     }
 
+    /** Je k dispozici novější verze aplikace? */
+    val updateStatus = MutableStateFlow<UpdateStatus>(UpdateStatus.Unknown)
+
     init {
+        // Kontrola verze při spuštění a pak jednou za 6 hodin.
+        checkLatest?.let { check ->
+            viewModelScope.launch {
+                while (true) {
+                    val result = runCatching { check() }.getOrDefault(UpdateStatus.Unknown)
+                    // Chyba sítě nepřepíše dříve zjištěný stav.
+                    if (result != UpdateStatus.Unknown || updateStatus.value == UpdateStatus.Unknown) {
+                        updateStatus.value = result
+                    }
+                    delay(UPDATE_CHECK_EVERY_MS)
+                }
+            }
+        }
         // Jiný zdroj nebo stanice = stará data neplatí, stáhne se hned znovu.
         viewModelScope.launch {
             settings.map { it.source to it.stationId }.distinctUntilChanged().drop(1)
@@ -108,5 +126,6 @@ class MainViewModel(
         const val DEFAULT_LON = 16.631
         val MIN_MANUAL_GAP: Duration = Duration.ofSeconds(60)
         const val CHECK_EVERY_MS = 5_000L
+        const val UPDATE_CHECK_EVERY_MS = 6 * 60 * 60 * 1000L
     }
 }

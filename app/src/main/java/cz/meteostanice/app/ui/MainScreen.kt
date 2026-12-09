@@ -23,6 +23,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -50,6 +52,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import cz.meteostanice.app.BuildConfig
+import cz.meteostanice.app.data.update.UpdateStatus
 import cz.meteostanice.app.domain.BikeColor
 import cz.meteostanice.app.domain.BikeIndicator
 import cz.meteostanice.app.domain.BikeRing
@@ -78,6 +81,7 @@ fun MainScreen(
     onRefresh: () -> Unit,
     onOpenSettings: () -> Unit = {},
     onUpdate: () -> Unit = {},
+    updateStatus: UpdateStatus = UpdateStatus.Unknown,
 ) {
     Scaffold { padding ->
         PullToRefreshBox(
@@ -119,7 +123,7 @@ fun MainScreen(
                     Tile("Tlak", state.pressure, null, Modifier.weight(1f).fillMaxHeight())
                 }
                 Spacer(Modifier.height(8.dp))
-                Footer(onUpdate)
+                Footer(onUpdate, updateStatus)
             }
         }
     }
@@ -157,7 +161,7 @@ private fun Header(state: ScreenState, onOpenSettings: () -> Unit) {
 
 /** Patička: odkud jsou data, verze aplikace a tlačítko pro stažení nové verze. */
 @Composable
-private fun Footer(onUpdate: () -> Unit) {
+private fun Footer(onUpdate: () -> Unit, status: UpdateStatus) {
     val quiet = MaterialTheme.colorScheme.onSurfaceVariant
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
         HorizontalDivider()
@@ -172,8 +176,32 @@ private fun Footer(onUpdate: () -> Unit) {
                 color = quiet,
                 modifier = Modifier.padding(end = 12.dp),
             )
-            OutlinedButton(onClick = onUpdate) { Text("Aktualizovat") }
+            // Zelená = máš nejnovější, červená = je novější verze, obrys = nezjištěno.
+            when (status) {
+                UpdateStatus.UpToDate -> Button(
+                    onClick = onUpdate,
+                    colors = ButtonDefaults.buttonColors(containerColor = OnlineGreen, contentColor = Color.White),
+                ) { Text("Aktualizovat") }
+                is UpdateStatus.Available -> Button(
+                    onClick = onUpdate,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.error,
+                        contentColor = MaterialTheme.colorScheme.onError,
+                    ),
+                ) { Text("Aktualizovat") }
+                UpdateStatus.Unknown -> OutlinedButton(onClick = onUpdate) { Text("Aktualizovat") }
+            }
         }
+        val note = when (status) {
+            UpdateStatus.UpToDate -> "Máš nejnovější verzi"
+            is UpdateStatus.Available -> "Je k dispozici nová verze" + (status.version?.let { " $it" } ?: "")
+            UpdateStatus.Unknown -> "Nejnovější verzi se zatím nepodařilo ověřit"
+        }
+        Text(
+            note,
+            style = MaterialTheme.typography.bodySmall,
+            color = if (status is UpdateStatus.Available) MaterialTheme.colorScheme.error else quiet,
+        )
     }
 }
 

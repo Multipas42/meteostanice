@@ -39,5 +39,5 @@ jobs:
           gh release create nejnovejsi meteostanice.apk \
             --target "$GITHUB_SHA" \
             --prerelease \
-            --title "Nejnovější verze (${GITHUB_REF_NAME})" \
+            --title "Verze 0.2.${GITHUB_RUN_NUMBER} (${GITHUB_REF_NAME})" \
             --notes "Sestaveno z větve ${GITHUB_REF_NAME}, commit ${GITHUB_SHA::7}. Stáhni meteostanice.apk a nainstaluj."

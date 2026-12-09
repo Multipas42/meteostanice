@@ -1,6 +1,8 @@
 package cz.meteostanice.app
 
 import android.content.Context
+import cz.meteostanice.app.data.update.GitHubUpdateChecker
+import cz.meteostanice.app.data.update.compareVersions
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
@@ -43,6 +45,8 @@ import kotlinx.coroutines.launch
 private const val UPDATE_URL =
     "https://github.com/Multipas42/meteostanice/releases/download/nejnovejsi/meteostanice.apk"
 
+private val updateChecker = GitHubUpdateChecker()
+
 private val Context.settingsStore by preferencesDataStore(name = "settings")
 
 private val publicPageSource by lazy { PublicPageSource() }
@@ -70,6 +74,9 @@ class MainActivity : ComponentActivity() {
                 vm = MainViewModel(
                     settingsRepository, repo, ForecastRepository(OpenMeteoForecastSource()),
                     settingsRepository.settings,
+                    checkLatest = {
+                        compareVersions(updateChecker.latest(), BuildConfig.VERSION_CODE, BuildConfig.GIT_SHA)
+                    },
                 )
                 vm
             }
@@ -89,11 +96,13 @@ class MainActivity : ComponentActivity() {
                     SettingsScreen(settings, actionsFor(vm.settingsRepository, scope)) { showSettings = false }
                 } else {
                     val screen by vm.screen.collectAsState(initial = null)
+                    val updateStatus by vm.updateStatus.collectAsState()
                     screen?.let {
                         MainScreen(
                             it,
                             onRefresh = { scope.launch { vm.manualRefresh() } },
                             onOpenSettings = { showSettings = true },
+                            updateStatus = updateStatus,
                             onUpdate = {
                                 startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(UPDATE_URL)))
                             },
