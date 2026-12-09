@@ -3,6 +3,7 @@ package cz.meteostanice.app.ui
 import cz.meteostanice.app.data.WeatherState
 import cz.meteostanice.app.domain.DEFAULT_OFFLINE_THRESHOLD
 import cz.meteostanice.app.domain.StationStatus
+import cz.meteostanice.app.domain.Units
 import cz.meteostanice.app.domain.WindUnit
 import cz.meteostanice.app.domain.compassDirection
 import cz.meteostanice.app.domain.stationStatus
@@ -25,10 +26,14 @@ data class ScreenState(
     val feelsLike: String,
     val windSpeed: String,
     val windDetail: String,
+    /** Podbarvení dlaždice větru podle rychlosti. */
+    val windTone: TileTone,
     /** Úhel šipky větru: kam vítr fouká (odkud + 180°); null = neznámý. */
     val windArrowDeg: Float?,
     val precipRate: String,
     val precipTotal: String,
+    /** Podbarvení dlaždice srážek: prší / neprší. */
+    val rainTone: TileTone,
     val pressure: String,
     val humidity: String,
     val dewPoint: String,
@@ -37,6 +42,35 @@ data class ScreenState(
     val solar: String,
     val isLoading: Boolean,
 )
+
+/** Barva dlaždice podle hodnoty. Konkrétní odstín volí obrazovka (světlý/tmavý režim). */
+enum class TileTone { NEUTRAL, GREEN, YELLOW, RED, PINK }
+
+/** Hranice větru pro podbarvení, v m/s (průměrná rychlost). */
+const val WIND_YELLOW_FROM_MS = 5.0
+const val WIND_RED_ABOVE_MS = 10.0
+
+fun windTone(speedKmh: Double?): TileTone {
+    val ms = speedKmh?.let { Units.kmhToMs(it) } ?: return TileTone.NEUTRAL
+    return when {
+        ms > WIND_RED_ABOVE_MS -> TileTone.RED
+        ms >= WIND_YELLOW_FROM_MS -> TileTone.YELLOW
+        else -> TileTone.GREEN
+    }
+}
+
+/** Růžová, když právě prší (intenzita nad 0), jinak zelená. */
+fun rainTone(rateMmPerHour: Double?): TileTone = when {
+    rateMmPerHour == null -> TileTone.NEUTRAL
+    rateMmPerHour > 0.0 -> TileTone.PINK
+    else -> TileTone.GREEN
+}
+
+/** Rychlost větru textem podle zvolené jednotky; u „obojí“ m/s a za tečkou km/h. */
+fun formatWind(kmh: Double?, unit: WindUnit): String = when (unit) {
+    WindUnit.BOTH -> "${formatNumber(kmh?.let { Units.kmhToMs(it) }, 1)} m/s · ${formatNumber(kmh, 1)} km/h"
+    else -> "${formatNumber(kmh?.let { unit.fromKmh(it) }, 1)} ${unit.label}"
+}
 
 private val CS = Locale.forLanguageTag("cs-CZ")
 private const val DASH = "–"
@@ -96,9 +130,6 @@ fun buildScreenState(
         else -> "offline · poslední měření ${time(o.observedAt)} (${formatAge(Duration.between(o.observedAt, now))})"
     }
 
-    val unit = windUnit.label
-    val wind = o?.windSpeedKmh?.let { windUnit.fromKmh(it) }
-    val gust = o?.windGustKmh?.let { windUnit.fromKmh(it) }
     val dir = o?.windDirectionDeg
     val dirText = dir?.let { "${compassDirection(it)} (${formatNumber(it, 0)}°)" } ?: DASH
 
@@ -109,11 +140,13 @@ fun buildScreenState(
         loadProblem = loadProblem,
         temperature = "${formatNumber(o?.temperatureC, 1)} °C",
         feelsLike = "pocitově ${formatNumber(o?.feelsLikeC, 1)} °C",
-        windSpeed = "${formatNumber(wind, 1)} $unit",
-        windDetail = "nárazy ${formatNumber(gust, 1)} $unit · směr $dirText",
+        windSpeed = formatWind(o?.windSpeedKmh, windUnit),
+        windDetail = "nárazy ${formatWind(o?.windGustKmh, windUnit)} · směr $dirText",
+        windTone = windTone(o?.windSpeedKmh),
         windArrowDeg = dir?.let { ((it + 180.0) % 360.0).toFloat() },
         precipRate = "${formatNumber(o?.precipRateMmPerHour, 1)} mm/h",
         precipTotal = "dnes ${formatNumber(o?.precipTotalMm, 1)} mm",
+        rainTone = rainTone(o?.precipRateMmPerHour),
         pressure = "${formatNumber(o?.pressureHpa, 1)} hPa",
         humidity = "${formatNumber(o?.humidityPercent, 0)} %",
         dewPoint = "${formatNumber(o?.dewPointC, 1)} °C",

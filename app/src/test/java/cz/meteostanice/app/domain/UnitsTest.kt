@@ -21,6 +21,7 @@ class UnitsTest {
     @Test fun windUnits() {
         assertEquals(10.0, WindUnit.METERS_PER_SECOND.fromKmh(36.0), eps)
         assertEquals(36.0, WindUnit.KILOMETERS_PER_HOUR.fromKmh(36.0), eps)
+        assertEquals(10.0, WindUnit.BOTH.fromKmh(36.0), eps)
     }
 
     @Test fun compass() {

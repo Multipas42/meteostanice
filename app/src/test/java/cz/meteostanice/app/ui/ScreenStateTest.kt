@@ -49,6 +49,34 @@ class ScreenStateTest {
         assertEquals("36,0 km/h", s.windSpeed)
     }
 
+    @Test fun both() {
+        val now = measured.plusSeconds(60)
+        val s = build(WeatherState(obs, fetchedAt = now), now, WindUnit.BOTH)
+        assertEquals("10,0 m/s · 36,0 km/h", s.windSpeed)
+        assertEquals("nárazy 15,0 m/s · 54,0 km/h · směr Z (270°)", s.windDetail)
+    }
+
+    @Test fun windTones() {
+        assertEquals(TileTone.NEUTRAL, windTone(null))
+        assertEquals(TileTone.GREEN, windTone(4.9 * 3.6))
+        assertEquals(TileTone.YELLOW, windTone(5.01 * 3.6))
+        assertEquals(TileTone.YELLOW, windTone(9.99 * 3.6))
+        assertEquals(TileTone.RED, windTone(10.1 * 3.6))
+    }
+
+    @Test fun rainTones() {
+        assertEquals(TileTone.NEUTRAL, rainTone(null))
+        assertEquals(TileTone.GREEN, rainTone(0.0))
+        assertEquals(TileTone.PINK, rainTone(0.1))
+    }
+
+    @Test fun okStateTones() {
+        val now = measured.plusSeconds(60)
+        val s = build(WeatherState(obs, fetchedAt = now), now)
+        assertEquals(TileTone.YELLOW, s.windTone) // 36 km/h = 10 m/s
+        assertEquals(TileTone.GREEN, s.rainTone)
+    }
+
     @Test fun errorShowsRedProblemWithLastSuccess() {
         val fetched = measured.plusSeconds(60)
         val s = build(WeatherState(obs, fetchedAt = fetched, error = "Stránka nedostupná"), fetched.plusSeconds(10))

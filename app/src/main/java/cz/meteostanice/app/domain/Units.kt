@@ -14,11 +14,13 @@ object Units {
 /** Jednotka větru na displeji, volí se v Nastavení. */
 enum class WindUnit(val label: String) {
     METERS_PER_SECOND("m/s"),
-    KILOMETERS_PER_HOUR("km/h");
+    KILOMETERS_PER_HOUR("km/h"),
+    /** m/s velkým písmem a vedle km/h */
+    BOTH("obojí");
 
-    /** Model drží vítr v km/h, tady se převede pro zobrazení. */
+    /** Model drží vítr v km/h, tady se převede pro zobrazení (u BOTH hlavní hodnota v m/s). */
     fun fromKmh(kmh: Double): Double = when (this) {
-        METERS_PER_SECOND -> Units.kmhToMs(kmh)
+        METERS_PER_SECOND, BOTH -> Units.kmhToMs(kmh)
         KILOMETERS_PER_HOUR -> kmh
     }
 }

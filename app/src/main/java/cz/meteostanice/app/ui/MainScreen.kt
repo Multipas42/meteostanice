@@ -1,6 +1,7 @@
 package cz.meteostanice.app.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -36,6 +37,19 @@ import androidx.compose.ui.unit.sp
 
 private val OnlineGreen = Color(0xFF2E9E44)
 
+/** Jemné odstíny dlaždic; v tmavém režimu tmavší varianty, aby šel číst text. */
+@Composable
+private fun toneColor(tone: TileTone): Color {
+    val dark = isSystemInDarkTheme()
+    return when (tone) {
+        TileTone.NEUTRAL -> MaterialTheme.colorScheme.surfaceVariant
+        TileTone.GREEN -> if (dark) Color(0xFF1E3A26) else Color(0xFFDFF3E3)
+        TileTone.YELLOW -> if (dark) Color(0xFF433A14) else Color(0xFFFFF3C4)
+        TileTone.RED -> if (dark) Color(0xFF4A1E1C) else Color(0xFFFADBD8)
+        TileTone.PINK -> if (dark) Color(0xFF45202F) else Color(0xFFFBE0EA)
+    }
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MainScreen(state: ScreenState, onRefresh: () -> Unit, onOpenSettings: () -> Unit = {}) {
@@ -62,7 +76,7 @@ fun MainScreen(state: ScreenState, onRefresh: () -> Unit, onOpenSettings: () -> 
                 )
                 WindTile(state)
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Tile("Srážky", state.precipRate, state.precipTotal, Modifier.weight(1f))
+                    Tile("Srážky", state.precipRate, state.precipTotal, Modifier.weight(1f), state.rainTone)
                     Tile("Tlak", state.pressure, null, Modifier.weight(1f))
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -130,9 +144,9 @@ private fun LoadProblemBanner(text: String) {
 }
 
 @Composable
-private fun TileSurface(modifier: Modifier, content: @Composable () -> Unit) {
+private fun TileSurface(modifier: Modifier, tone: TileTone = TileTone.NEUTRAL, content: @Composable () -> Unit) {
     Surface(
-        color = MaterialTheme.colorScheme.surfaceVariant,
+        color = toneColor(tone),
         shape = RoundedCornerShape(16.dp),
         modifier = modifier,
     ) {
@@ -141,8 +155,14 @@ private fun TileSurface(modifier: Modifier, content: @Composable () -> Unit) {
 }
 
 @Composable
-private fun Tile(label: String, value: String, sub: String?, modifier: Modifier = Modifier) {
-    TileSurface(modifier.height(96.dp)) {
+private fun Tile(
+    label: String,
+    value: String,
+    sub: String?,
+    modifier: Modifier = Modifier,
+    tone: TileTone = TileTone.NEUTRAL,
+) {
+    TileSurface(modifier.height(96.dp), tone) {
         Column {
             Text(label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text(value, fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
@@ -155,7 +175,7 @@ private fun Tile(label: String, value: String, sub: String?, modifier: Modifier 
 
 @Composable
 private fun WindTile(state: ScreenState) {
-    TileSurface(Modifier.fillMaxWidth()) {
+    TileSurface(Modifier.fillMaxWidth(), state.windTone) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text("Vítr", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -183,8 +203,9 @@ private fun MainScreenPreview() {
         statusLine = "online · změřeno 7:01 (před 2 min)",
         loadProblem = "Data se nepodařilo načíst od 7:01 (Stránka nedostupná)",
         temperature = "−2,3 °C", feelsLike = "pocitově −2,3 °C",
-        windSpeed = "0,0 m/s", windDetail = "nárazy 0,0 m/s · směr S (0°)", windArrowDeg = 180f,
-        precipRate = "0,0 mm/h", precipTotal = "dnes 0,0 mm", pressure = "1017,3 hPa",
+        windSpeed = "0,0 m/s · 0,0 km/h", windDetail = "nárazy 0,0 m/s · 0,0 km/h · směr S (0°)",
+        windTone = TileTone.GREEN, windArrowDeg = 180f,
+        precipRate = "0,0 mm/h", precipTotal = "dnes 0,0 mm", rainTone = TileTone.GREEN, pressure = "1017,3 hPa",
         humidity = "92 %", dewPoint = "−3,2 °C", uvIndex = "0", uvLevel = "nízký",
         solar = "0,0 W/m²", isLoading = false,
     )
