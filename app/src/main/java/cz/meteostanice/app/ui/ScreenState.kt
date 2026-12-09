@@ -107,6 +107,10 @@ fun rainTone(rateMmPerHour: Double?): TileTone = when {
 /** Oddělovač m/s a km/h; obrazovka ho kreslí tučně a černě. */
 const val UNIT_SEPARATOR = " | "
 
+/** Poloha IBRNO343, když ji stránka neposlala. */
+private const val STATION_LAT = 49.218
+private const val STATION_LON = 16.631
+
 /** Rychlost větru textem podle zvolené jednotky; u „obojí“ m/s, [separator] a km/h. */
 fun formatWind(kmh: Double?, unit: WindUnit, separator: String = UNIT_SEPARATOR): String = when (unit) {
     WindUnit.BOTH -> "${formatNumber(kmh?.let { Units.kmhToMs(it) }, 1)} m/s$separator${formatNumber(kmh, 1)} km/h"
@@ -192,7 +196,13 @@ fun buildScreenState(
         .map { h ->
             ForecastRow(
                 time = time(h.time),
-                icon = weatherIcon(h.weatherCode),
+                // noc = slunce pod obzorem v místě stanice
+                icon = weatherIcon(
+                    h.weatherCode,
+                    night = SolarSky.elevationDeg(
+                        o?.latitude ?: STATION_LAT, o?.longitude ?: STATION_LON, h.time,
+                    ) < 0.0,
+                ),
                 temperature = "${formatNumber(h.temperatureC, 0)}°",
                 precipitation = "${formatNumber(h.precipitationMm, 1)} mm",
                 wind = "${formatNumber(h.windKmh?.let { windShort.fromKmh(it) }, 0)} ${windShort.label}",
