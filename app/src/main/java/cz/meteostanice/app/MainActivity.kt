@@ -23,6 +23,7 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import cz.meteostanice.app.data.FakeWeatherSource
 import cz.meteostanice.app.data.WeatherRepository
 import cz.meteostanice.app.data.WeatherSource
+import cz.meteostanice.app.data.page.PublicPageSource
 import cz.meteostanice.app.domain.WindUnit
 import cz.meteostanice.app.settings.SettingsRepository
 import cz.meteostanice.app.settings.SourceType
@@ -36,11 +37,14 @@ import kotlinx.coroutines.launch
 
 private val Context.settingsStore by preferencesDataStore(name = "settings")
 
+private val publicPageSource by lazy { PublicPageSource() }
+
 /** Jediné místo, kde se podle nastavení vybírá zdroj dat. */
 private fun sourceFor(type: SourceType): WeatherSource = when (type) {
     SourceType.DEMO -> FakeWeatherSource()
-    // Zdroj ze stránky přijde v kroku 6, API s klíčem později.
-    SourceType.PUBLIC_PAGE, SourceType.API -> FakeWeatherSource()
+    SourceType.PUBLIC_PAGE -> publicPageSource
+    // API s klíčem přijde později.
+    SourceType.API -> publicPageSource
 }
 
 class MainActivity : ComponentActivity() {

@@ -87,7 +87,7 @@ fun SettingsScreen(settings: AppSettings, actions: SettingsActions, onBack: () -
                     ) {
                         RadioButton(selected = settings.source == type, onClick = null, enabled = type.available)
                         Text(
-                            type.label + if (!type.available && type == SourceType.PUBLIC_PAGE) " (připravuje se)" else "",
+                            type.label,
                             modifier = Modifier.padding(start = 8.dp),
                             color = if (type.available) MaterialTheme.colorScheme.onSurface
                             else MaterialTheme.colorScheme.onSurfaceVariant,

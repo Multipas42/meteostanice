@@ -6,13 +6,13 @@ import java.time.Duration
 /** Odkud aplikace bere data. */
 enum class SourceType(val label: String, val available: Boolean) {
     DEMO("Ukázková data", true),
-    PUBLIC_PAGE("Veřejná stránka stanice", false), // krok 6
+    PUBLIC_PAGE("Veřejná stránka stanice", true),
     API("API s klíčem (později)", false),
 }
 
 /** Vše, co jde nastavit bez zásahu do kódu. Ukládá se v telefonu. */
 data class AppSettings(
-    val source: SourceType = SourceType.DEMO,
+    val source: SourceType = SourceType.PUBLIC_PAGE,
     val refreshMinutes: Int = DEFAULT_REFRESH_MINUTES,
     val windUnit: WindUnit = WindUnit.METERS_PER_SECOND,
     val offlineMinutes: Int = DEFAULT_OFFLINE_MINUTES,

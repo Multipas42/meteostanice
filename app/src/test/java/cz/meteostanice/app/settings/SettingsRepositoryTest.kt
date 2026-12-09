@@ -27,7 +27,7 @@ class SettingsRepositoryTest {
 
     @Test fun defaults() = runBlocking {
         val s = repo.settings.first()
-        assertEquals(SourceType.DEMO, s.source)
+        assertEquals(SourceType.PUBLIC_PAGE, s.source)
         assertEquals(5, s.refreshMinutes)
         assertEquals(WindUnit.METERS_PER_SECOND, s.windUnit)
         assertEquals(15, s.offlineMinutes)
@@ -52,7 +52,7 @@ class SettingsRepositoryTest {
 
     @Test fun unavailableSourceFallsBackToDefault() = runBlocking {
         repo.setSource(SourceType.API)
-        assertEquals(SourceType.DEMO, repo.settings.first().source)
+        assertEquals(SourceType.PUBLIC_PAGE, repo.settings.first().source)
     }
 
     @Test fun blankStationIdFallsBackToDefault() = runBlocking {
