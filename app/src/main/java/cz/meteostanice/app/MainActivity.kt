@@ -1,46 +1,62 @@
 package cz.meteostanice.app
 
+import android.content.Context
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.compose.runtime.setValue
+import androidx.datastore.preferences.preferencesDataStore
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import cz.meteostanice.app.data.FakeWeatherSource
 import cz.meteostanice.app.data.WeatherRepository
+import cz.meteostanice.app.data.WeatherSource
 import cz.meteostanice.app.domain.WindUnit
+import cz.meteostanice.app.settings.SettingsRepository
+import cz.meteostanice.app.settings.SourceType
 import cz.meteostanice.app.ui.MainScreen
 import cz.meteostanice.app.ui.MainViewModel
 import cz.meteostanice.app.ui.MeteostaniceTheme
+import cz.meteostanice.app.ui.SettingsActions
+import cz.meteostanice.app.ui.SettingsScreen
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
-import java.time.Duration
 
-private const val STATION_ID = "IBRNO343"
-private const val STATION_NAME = "Slezak Hill"
+private val Context.settingsStore by preferencesDataStore(name = "settings")
+
+/** Jediné místo, kde se podle nastavení vybírá zdroj dat. */
+private fun sourceFor(type: SourceType): WeatherSource = when (type) {
+    SourceType.DEMO -> FakeWeatherSource()
+    // Zdroj ze stránky přijde v kroku 6, API s klíčem později.
+    SourceType.PUBLIC_PAGE, SourceType.API -> FakeWeatherSource()
+}
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        // Zatím ukázková data a pevné nastavení; zdroj ze stránky přijde v kroku 6,
-        // interval a jednotka v Nastavení v kroku 5.
+        val settingsRepository = SettingsRepository(applicationContext.settingsStore)
         val factory = viewModelFactory {
             initializer {
-                MainViewModel(
-                    repository = WeatherRepository(FakeWeatherSource(), STATION_ID),
-                    stationId = STATION_ID,
-                    stationName = STATION_NAME,
-                    refreshInterval = Duration.ofMinutes(5),
-                    windUnit = WindUnit.METERS_PER_SECOND,
+                lateinit var vm: MainViewModel
+                val repo = WeatherRepository(
+                    sourceProvider = { sourceFor(vm.settings.value.source) },
+                    stationIdProvider = { vm.settings.value.stationId },
                 )
+                vm = MainViewModel(settingsRepository, repo, settingsRepository.settings)
+                vm
             }
         }
         setContent {
@@ -51,9 +67,32 @@ class MainActivity : ComponentActivity() {
                     lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) { vm.autoRefresh() }
                 }
                 val scope = rememberCoroutineScope()
-                val screen by vm.screen.collectAsState(initial = null)
-                screen?.let { MainScreen(it, onRefresh = { scope.launch { vm.manualRefresh() } }) }
+                var showSettings by remember { mutableStateOf(false) }
+                if (showSettings) {
+                    BackHandler { showSettings = false }
+                    val settings by vm.settings.collectAsState()
+                    SettingsScreen(settings, actionsFor(vm.settingsRepository, scope)) { showSettings = false }
+                } else {
+                    val screen by vm.screen.collectAsState(initial = null)
+                    screen?.let {
+                        MainScreen(
+                            it,
+                            onRefresh = { scope.launch { vm.manualRefresh() } },
+                            onOpenSettings = { showSettings = true },
+                        )
+                    }
+                }
             }
         }
     }
+}
+
+private fun actionsFor(repo: SettingsRepository, scope: CoroutineScope) = object : SettingsActions {
+    override fun setSource(v: SourceType) { scope.launch { repo.setSource(v) } }
+    override fun setRefreshMinutes(v: Int) { scope.launch { repo.setRefreshMinutes(v) } }
+    override fun setWindUnit(v: WindUnit) { scope.launch { repo.setWindUnit(v) } }
+    override fun setOfflineMinutes(v: Int) { scope.launch { repo.setOfflineMinutes(v) } }
+    override fun setApiKey(v: String) { scope.launch { repo.setApiKey(v) } }
+    override fun setStationId(v: String) { scope.launch { repo.setStationId(v) } }
+    override fun setStationName(v: String) { scope.launch { repo.setStationName(v) } }
 }

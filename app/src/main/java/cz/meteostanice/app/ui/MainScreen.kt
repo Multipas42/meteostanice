@@ -21,6 +21,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -37,7 +38,7 @@ private val OnlineGreen = Color(0xFF2E9E44)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun MainScreen(state: ScreenState, onRefresh: () -> Unit) {
+fun MainScreen(state: ScreenState, onRefresh: () -> Unit, onOpenSettings: () -> Unit = {}) {
     Scaffold { padding ->
         PullToRefreshBox(
             isRefreshing = state.isLoading,
@@ -51,7 +52,7 @@ fun MainScreen(state: ScreenState, onRefresh: () -> Unit) {
                     .padding(horizontal = 16.dp, vertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Header(state)
+                Header(state, onOpenSettings)
                 state.loadProblem?.let { LoadProblemBanner(it) }
                 Text(state.temperature, fontSize = 56.sp, fontWeight = FontWeight.SemiBold)
                 Text(
@@ -86,9 +87,12 @@ fun MainScreen(state: ScreenState, onRefresh: () -> Unit) {
 }
 
 @Composable
-private fun Header(state: ScreenState) {
+private fun Header(state: ScreenState, onOpenSettings: () -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text(state.stationTitle, style = MaterialTheme.typography.titleLarge)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(state.stationTitle, style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+            TextButton(onClick = onOpenSettings) { Text("Nastavení") }
+        }
         Row(verticalAlignment = Alignment.CenterVertically) {
             val dot = when (state.stationOnline) {
                 true -> OnlineGreen

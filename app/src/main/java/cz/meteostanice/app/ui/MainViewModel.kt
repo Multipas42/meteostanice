@@ -1,39 +1,62 @@
 package cz.meteostanice.app.ui
 
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
 import cz.meteostanice.app.data.WeatherRepository
-import cz.meteostanice.app.domain.WindUnit
+import cz.meteostanice.app.settings.AppSettings
+import cz.meteostanice.app.settings.SettingsRepository
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.time.Duration
 import java.time.Instant
 import java.time.ZoneId
 
 /**
- * Drží stav hlavní obrazovky. Obnovu spouští obrazovka jen když je vidět
+ * Drží stav aplikace. Obnovu spouští obrazovka jen když je vidět
  * ([autoRefresh] běží v rámci životního cyklu), takže na pozadí se nic nestahuje.
  */
 class MainViewModel(
+    val settingsRepository: SettingsRepository,
     private val repository: WeatherRepository,
-    private val stationId: String,
-    private val stationName: String,
-    private val refreshInterval: Duration,
-    private val windUnit: WindUnit,
+    settingsFlow: Flow<AppSettings>,
     private val clock: () -> Instant = Instant::now,
     private val zone: ZoneId = ZoneId.systemDefault(),
 ) : ViewModel() {
 
+    val settings: StateFlow<AppSettings> =
+        settingsFlow.stateIn(viewModelScope, SharingStarted.Eagerly, AppSettings())
+
     private val now = MutableStateFlow(clock())
 
-    val screen = combine(repository.state, now) { state, t ->
-        buildScreenState(state, stationId, stationName, t, refreshInterval, windUnit, zone)
+    val screen = combine(repository.state, now, settings) { state, t, s ->
+        buildScreenState(
+            state, s.stationId, s.stationName, t, s.refreshInterval, s.windUnit, zone,
+            s.offlineThreshold,
+        )
     }
 
-    /** Stahuje podle intervalu a každých 15 s posouvá „před X min“. Běží, dokud ji neukončí obrazovka. */
+    init {
+        // Jiný zdroj nebo stanice = stará data neplatí, stáhne se hned znovu.
+        viewModelScope.launch {
+            settings.map { it.source to it.stationId }.distinctUntilChanged().drop(1)
+                .collect {
+                    repository.reset()
+                    lastAttemptAt = null
+                }
+        }
+    }
+
+    /** Stahuje podle intervalu z nastavení a průběžně posouvá „před X min“. */
     suspend fun autoRefresh() = coroutineScope {
         launch {
             while (true) {
@@ -42,34 +65,35 @@ class MainViewModel(
             }
         }
         while (true) {
-            val last = repository.state.value.fetchedAt
-            val due = last == null || Duration.between(last, clock()) >= refreshInterval
-            if (due) {
-                repository.refresh()
-                now.value = clock()
-            }
-            delay(nextDelayMs())
+            val last = lastAttemptAt
+            val due = last == null || elapsed(last) >= settings.value.refreshInterval
+            if (due) refreshNow()
+            // krátké kroky, aby se změna intervalu nebo zdroje projevila hned
+            delay(CHECK_EVERY_MS)
         }
     }
 
-    private fun nextDelayMs(): Long {
-        val last = repository.state.value.fetchedAt ?: return refreshInterval.toMillis()
-        val wait = refreshInterval.minus(Duration.between(last, clock())).toMillis()
-        // po neúspěchu fetchedAt zůstává staré → zkusit znovu nejdřív za interval
-        return if (wait <= 0) refreshInterval.toMillis() else wait
-    }
+    /** Poslední pokus o stažení (úspěšný i neúspěšný). */
+    @Volatile private var lastAttemptAt: Instant? = null
 
-    /** Ruční obnova stažením dolů, nejvýš jednou za [MIN_MANUAL_GAP]. */
-    suspend fun manualRefresh() {
-        val last = repository.state.value.fetchedAt
-        if (last != null && Duration.between(last, clock()) < MIN_MANUAL_GAP &&
-            repository.state.value.error == null
-        ) return
+    private fun elapsed(since: Instant): Duration = Duration.between(since, clock())
+
+    private suspend fun refreshNow() {
+        lastAttemptAt = clock()
         repository.refresh()
         now.value = clock()
     }
 
+    /** Ruční obnova stažením dolů, nejvýš jednou za [MIN_MANUAL_GAP]. */
+    suspend fun manualRefresh() {
+        val last = lastAttemptAt
+        if (last != null && elapsed(last) < MIN_MANUAL_GAP) return
+        refreshNow()
+    }
+
+
     companion object {
         val MIN_MANUAL_GAP: Duration = Duration.ofSeconds(60)
+        const val CHECK_EVERY_MS = 5_000L
     }
 }

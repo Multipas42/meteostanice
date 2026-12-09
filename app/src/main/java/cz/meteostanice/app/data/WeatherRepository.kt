@@ -20,21 +20,24 @@ data class WeatherState(
 )
 
 /**
- * Jediné místo, odkud zobrazení bere data. Zdroj dostane zvenku,
- * takže výměna zdroje se zobrazení nedotkne.
+ * Jediné místo, odkud zobrazení bere data. Zdroj a stanici si bere při každém
+ * stažení z nastavení, takže výměna zdroje se zobrazení nedotkne.
  */
 class WeatherRepository(
-    private val source: WeatherSource,
-    private val stationId: String,
+    private val sourceProvider: () -> WeatherSource,
+    private val stationIdProvider: () -> String,
     private val clock: () -> Instant = Instant::now,
 ) {
+    constructor(source: WeatherSource, stationId: String, clock: () -> Instant = Instant::now) :
+        this({ source }, { stationId }, clock)
+
     private val _state = MutableStateFlow(WeatherState())
     val state: StateFlow<WeatherState> = _state.asStateFlow()
 
     suspend fun refresh() {
         _state.update { it.copy(isLoading = true) }
         try {
-            val observation = source.fetchCurrent(stationId)
+            val observation = sourceProvider().fetchCurrent(stationIdProvider())
             _state.value = WeatherState(
                 observation = observation,
                 fetchedAt = clock(),
@@ -49,5 +52,10 @@ class WeatherRepository(
                 it.copy(error = e.message ?: "Neznámá chyba", isLoading = false)
             }
         }
+    }
+
+    /** Zapomene stará data, např. po změně zdroje nebo stanice. */
+    fun reset() {
+        _state.value = WeatherState()
     }
 }
