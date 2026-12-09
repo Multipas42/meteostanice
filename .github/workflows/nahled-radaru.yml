@@ -1,0 +1,14 @@
+name: Náhled radaru
+on:
+  workflow_dispatch:
+    inputs:
+      sirka_km:
+        description: "Šířka výřezu v km"
+        default: "17"
+jobs:
+  nahled:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install pillow
+      - run: python3 tools/radar_preview.py "${{ inputs.sirka_km }}"

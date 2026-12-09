@@ -57,8 +57,8 @@ import kotlin.math.ln
 import kotlin.math.roundToInt
 
 /** Výchozí šířka výřezu a meze přiblížení (km). */
-private const val DEFAULT_KM = 5.0
-private const val MIN_KM = 2.0
+private const val DEFAULT_KM = 17.0
+private const val MIN_KM = 4.0
 private const val MAX_KM = 200.0
 private val clock = DateTimeFormatter.ofPattern("H:mm")
 
@@ -87,9 +87,10 @@ fun RadarScreen(
     var width by remember(lat) { mutableDoubleStateOf(defaultWidth) }
     var px by remember { mutableStateOf(IntSize.Zero) }
 
-    // Podrobnost mapy podle přiblížení: dlaždice ~256 px na obrazovce.
-    val zoom = if (px.width == 0) 10 else
-        (ln(px.width / (width * 256.0)) / ln(2.0)).roundToInt().coerceIn(6, 15)
+    // Podrobnost mapy: dlaždice 512 px zobrazená spíš větší (méně detailů, větší popisky);
+    // nejvýš úroveň 12, ať se nikdy neukazují jednotlivé ulice (přání Radka).
+    val zoom = if (px.width == 0) 11 else
+        floor(ln(px.width / (width * 512.0)) / ln(2.0)).toInt().coerceIn(6, 12)
     val tiles = remember { mutableStateMapOf<TileKey, ImageBitmap>() }
     val loading = remember { mutableStateMapOf<TileKey, Boolean>() }
     val scope = rememberCoroutineScope()
@@ -217,7 +218,7 @@ fun RadarScreen(
             }
             Legend()
             Text(
-                "Radar: ČHMÚ · Mapa: © přispěvatelé OpenStreetMap · dvojklep = výchozí výřez",
+                "Radar: ČHMÚ · Mapa: © OpenStreetMap, © CARTO · dvojklep = výchozí výřez",
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(bottom = 16.dp),
@@ -263,8 +264,7 @@ private fun RadarMap(
             val b = sy(ty0 + 1 / n).roundToInt()
             drawImage(img, dstOffset = IntOffset(l, t), dstSize = IntSize(r - l, b - t), filterQuality = FilterQuality.Low)
         }
-        drawRect(Color.White.copy(alpha = 0.1f))
-        if (radar != null) {
+                if (radar != null) {
             val l = sx(Mercator.x(ChmiRadar.WEST))
             val t = sy(Mercator.y(ChmiRadar.NORTH))
             val r = sx(Mercator.x(ChmiRadar.EAST))
@@ -273,7 +273,7 @@ private fun RadarMap(
                 radar,
                 dstOffset = IntOffset(l.roundToInt(), t.roundToInt()),
                 dstSize = IntSize((r - l).roundToInt(), (b - t).roundToInt()),
-                alpha = 0.45f,
+                alpha = 0.55f,
                 filterQuality = FilterQuality.Low, // vyhlazení kostiček 1 km
             )
         }
