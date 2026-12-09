@@ -99,9 +99,15 @@ fun MainScreen(state: ScreenState, onRefresh: () -> Unit, onOpenSettings: () -> 
                 }
                 Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Tile("UV index", state.uvIndex, state.uvLevel, Modifier.weight(1f).fillMaxHeight())
+                    // Odhad oblačnosti je hlavní údaj, W/m² pod ním; bez odhadu jen W/m².
+                    val hasSky = state.solarSub.isNotEmpty()
                     Tile(
-                        "Sluneční záření", state.solar, state.solarSub, Modifier.weight(1f).fillMaxHeight(),
+                        "Sluneční záření",
+                        if (hasSky) state.solarSub else state.solar,
+                        if (hasSky) state.solar else null,
+                        Modifier.weight(1f).fillMaxHeight(),
                         state.solarTone, icon = state.solarIcon, smallSub = true,
+                        valueSize = if (hasSky) 18 else 22,
                     )
                 }
                 Spacer(Modifier.height(8.dp))
@@ -181,12 +187,13 @@ private fun Tile(
     tone: TileTone = TileTone.NEUTRAL,
     icon: String = "",
     smallSub: Boolean = false,
+    valueSize: Int = 22,
 ) {
     TileSurface(modifier.heightIn(min = 88.dp), tone) {
         Box(Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(end = if (icon.isNotEmpty()) 36.dp else 0.dp)) {
+            Column(Modifier.padding(end = if (icon.isNotEmpty()) 42.dp else 0.dp)) {
                 Text(label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text(value, fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
+                Text(value, fontSize = valueSize.sp, fontWeight = FontWeight.SemiBold)
                 if (!sub.isNullOrEmpty()) {
                     Text(
                         sub,
@@ -196,7 +203,7 @@ private fun Tile(
                 }
             }
             if (icon.isNotEmpty()) {
-                Text(icon, fontSize = 28.sp, modifier = Modifier.align(Alignment.TopEnd))
+                Text(icon, fontSize = 34.sp, modifier = Modifier.align(Alignment.TopEnd))
             }
         }
     }
