@@ -1,5 +1,6 @@
 package cz.meteostanice.app.data.page
 
+import cz.meteostanice.app.data.FailureReason
 import cz.meteostanice.app.data.WeatherSourceException
 import cz.meteostanice.app.domain.Observation
 import cz.meteostanice.app.domain.Units
@@ -24,9 +25,9 @@ class StationPageParser {
 
     fun parse(html: String, stationId: String, now: Instant): Observation {
         val status = tag(html, "pws-status")
-            ?: throw WeatherSourceException("Stránka nemá očekávaný tvar (chybí stav stanice)")
+            ?: throw WeatherSourceException(FailureReason.PAGE_CHANGED, "Chybí stav stanice")
         val temp = tag(html, "temp-widget-view")
-            ?: throw WeatherSourceException("Stránka nemá očekávaný tvar (chybí teplota)")
+            ?: throw WeatherSourceException(FailureReason.PAGE_CHANGED, "Chybí teplota")
         val humidity = tag(html, "humidity-widget-view")
         val wind = tag(html, "wind-widget-view")
         val rain = tag(html, "rain-widget-view")
@@ -36,7 +37,7 @@ class StationPageParser {
 
         val unit = temp["data-unit"] ?: "e"
         if (unit !in setOf("e", "m", "h")) {
-            throw WeatherSourceException("Neznámé jednotky na stránce: $unit")
+            throw WeatherSourceException(FailureReason.PAGE_CHANGED, "Neznámé jednotky: $unit")
         }
         val imperialTemp = unit == "e"
         val imperialWind = unit == "e" || unit == "h"

@@ -38,10 +38,16 @@ class MainViewModel(
 
     private val now = MutableStateFlow(clock())
 
-    val screen = combine(repository.state, now, settings) { state, t, s ->
+    /** Poslední pokus o stažení (úspěšný i neúspěšný). */
+    private val lastAttempt = MutableStateFlow<Instant?>(null)
+    private var lastAttemptAt: Instant?
+        get() = lastAttempt.value
+        set(v) { lastAttempt.value = v }
+
+    val screen = combine(repository.state, now, settings, lastAttempt) { state, t, s, attempt ->
         buildScreenState(
             state, s.stationId, s.stationName, t, s.refreshInterval, s.windUnit, zone,
-            s.offlineThreshold,
+            s.offlineThreshold, nextAttemptAt = attempt?.plus(s.refreshInterval),
         )
     }
 
@@ -73,8 +79,6 @@ class MainViewModel(
         }
     }
 
-    /** Poslední pokus o stažení (úspěšný i neúspěšný). */
-    @Volatile private var lastAttemptAt: Instant? = null
 
     private fun elapsed(since: Instant): Duration = Duration.between(since, clock())
 

@@ -20,8 +20,12 @@ data class ScreenState(
     /** null = ještě nebylo nic načteno */
     val stationOnline: Boolean?,
     val statusLine: String,
-    /** Červený pruh, když se data nedaří načíst; null = vše v pořádku. */
+    /** Červený pruh, když se data nedaří načíst; null = vše v pořádku. Řádek 1: co se stalo. */
     val loadProblem: String?,
+    /** Řádek 2: proč. */
+    val loadReason: String?,
+    /** Řádek 3: co dál. */
+    val loadNext: String?,
     val temperature: String,
     val feelsLike: String,
     val windSpeed: String,
@@ -108,18 +112,24 @@ fun buildScreenState(
     windUnit: WindUnit,
     zone: ZoneId,
     offlineThreshold: Duration = DEFAULT_OFFLINE_THRESHOLD,
+    nextAttemptAt: Instant? = null,
 ): ScreenState {
     val o = state.observation
     fun time(i: Instant) = TIME.format(i.atZone(zone))
 
     val late = state.fetchedAt != null &&
         Duration.between(state.fetchedAt, now) > refreshInterval.plus(LOAD_GRACE)
+    val hasProblem = state.error != null || late
     val loadProblem = when {
-        state.error == null && !late -> null
-        state.fetchedAt == null -> "Data se nepodařilo načíst" +
-            (state.error?.let { ": $it" } ?: "")
-        else -> "Data se nepodařilo načíst od ${time(state.fetchedAt)}" +
-            (state.error?.let { " ($it)" } ?: "")
+        !hasProblem -> null
+        state.fetchedAt == null -> "Data se nepodařilo načíst"
+        else -> "Data se nepodařilo načíst od ${time(state.fetchedAt)}"
+    }
+    val loadReason = if (!hasProblem) null else state.error ?: "Data nepřišla v nastaveném intervalu."
+    val loadNext = if (!hasProblem) null else buildString {
+        if (nextAttemptAt != null && nextAttemptAt.isAfter(now)) append("Další pokus v ${time(nextAttemptAt)}.")
+        else append("Zkouším znovu.")
+        if (o != null) append(" Zobrazuju poslední načtené hodnoty.")
     }
 
     val online = o?.let { stationStatus(it.observedAt, now, offlineThreshold) == StationStatus.ONLINE }
@@ -127,7 +137,7 @@ fun buildScreenState(
         o == null && state.isLoading -> "Načítám…"
         o == null -> "Zatím žádná data"
         online == true -> "online · změřeno ${time(o.observedAt)} (${formatAge(Duration.between(o.observedAt, now))})"
-        else -> "offline · poslední měření ${time(o.observedAt)} (${formatAge(Duration.between(o.observedAt, now))})"
+        else -> "Stanice neposílá data od ${time(o.observedAt)} (${formatAge(Duration.between(o.observedAt, now))})"
     }
 
     val dir = o?.windDirectionDeg
@@ -138,6 +148,8 @@ fun buildScreenState(
         stationOnline = online,
         statusLine = statusLine,
         loadProblem = loadProblem,
+        loadReason = loadReason,
+        loadNext = loadNext,
         temperature = "${formatNumber(o?.temperatureC, 1)} °C",
         feelsLike = "pocitově ${formatNumber(o?.feelsLikeC, 1)} °C",
         windSpeed = formatWind(o?.windSpeedKmh, windUnit),

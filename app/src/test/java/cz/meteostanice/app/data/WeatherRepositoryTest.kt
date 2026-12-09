@@ -17,7 +17,7 @@ class WeatherRepositoryTest {
         var calls = 0
         override suspend fun fetchCurrent(stationId: String): Observation {
             calls++
-            if (calls > 1) throw WeatherSourceException("Stránka nedostupná")
+            if (calls > 1) throw WeatherSourceException(FailureReason.TIMEOUT, "test")
             return ok.fetchCurrent(stationId)
         }
     }
@@ -39,7 +39,7 @@ class WeatherRepositoryTest {
         repo.refresh()
         val s = repo.state.value
         assertNotNull(s.observation)
-        assertEquals("Stránka nedostupná", s.error)
+        assertEquals("Weather Underground neodpovídá.", s.error)
         assertFalse(s.isLoading)
     }
 }

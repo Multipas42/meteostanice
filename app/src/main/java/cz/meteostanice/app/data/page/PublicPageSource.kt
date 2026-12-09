@@ -1,5 +1,6 @@
 package cz.meteostanice.app.data.page
 
+import cz.meteostanice.app.data.FailureReason
 import cz.meteostanice.app.data.WeatherSource
 import cz.meteostanice.app.data.WeatherSourceException
 import cz.meteostanice.app.domain.Observation
@@ -8,6 +9,9 @@ import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.io.IOException
+import java.net.ConnectException
+import java.net.SocketTimeoutException
+import java.net.UnknownHostException
 import java.time.Instant
 import java.util.concurrent.TimeUnit
 
@@ -30,13 +34,26 @@ class PublicPageSource(
             .build()
         val html = try {
             client.newCall(request).execute().use { response ->
-                if (!response.isSuccessful) {
-                    throw WeatherSourceException("Stránka vrátila chybu ${response.code}")
+                val code = response.code
+                when {
+                    code == 404 -> throw WeatherSourceException(FailureReason.NOT_FOUND, "HTTP 404", code)
+                    code == 403 || code == 429 || code == 401 ->
+                        throw WeatherSourceException(FailureReason.REFUSED, "HTTP $code", code)
+                    code >= 500 -> throw WeatherSourceException(FailureReason.SERVER_ERROR, "HTTP $code", code)
+                    !response.isSuccessful ->
+                        throw WeatherSourceException(FailureReason.OTHER, "HTTP $code", code)
                 }
-                response.body?.string() ?: throw WeatherSourceException("Stránka je prázdná")
+                response.body?.string()
+                    ?: throw WeatherSourceException(FailureReason.PAGE_CHANGED, "Prázdná odpověď")
             }
+        } catch (e: UnknownHostException) {
+            throw WeatherSourceException(FailureReason.NO_INTERNET, "DNS", cause = e)
+        } catch (e: ConnectException) {
+            throw WeatherSourceException(FailureReason.NO_INTERNET, "Spojení odmítnuto", cause = e)
+        } catch (e: SocketTimeoutException) {
+            throw WeatherSourceException(FailureReason.TIMEOUT, "Vypršel čas", cause = e)
         } catch (e: IOException) {
-            throw WeatherSourceException("Bez spojení se stránkou", e)
+            throw WeatherSourceException(FailureReason.TIMEOUT, e.message ?: "Chyba spojení", cause = e)
         }
         parser.parse(html, stationId, now())
     }

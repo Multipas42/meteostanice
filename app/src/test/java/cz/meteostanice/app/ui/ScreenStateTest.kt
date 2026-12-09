@@ -33,6 +33,8 @@ class ScreenStateTest {
         assertEquals(true, s.stationOnline)
         assertEquals("online · změřeno 7:01 (před 2 min)", s.statusLine)
         assertNull(s.loadProblem)
+        assertNull(s.loadReason)
+        assertNull(s.loadNext)
         assertEquals("−2,3 °C", s.temperature)
         assertEquals("10,0 m/s", s.windSpeed)
         assertEquals("nárazy 15,0 m/s · směr Z (270°)", s.windDetail)
@@ -79,8 +81,14 @@ class ScreenStateTest {
 
     @Test fun errorShowsRedProblemWithLastSuccess() {
         val fetched = measured.plusSeconds(60)
-        val s = build(WeatherState(obs, fetchedAt = fetched, error = "Stránka nedostupná"), fetched.plusSeconds(10))
-        assertEquals("Data se nepodařilo načíst od 7:02 (Stránka nedostupná)", s.loadProblem)
+        val s = buildScreenState(
+            WeatherState(obs, fetchedAt = fetched, error = "Telefon není připojený k internetu."),
+            "IBRNO343", "Slezak Hill", fetched.plusSeconds(10), interval, WindUnit.METERS_PER_SECOND, zone,
+            nextAttemptAt = fetched.plus(interval),
+        )
+        assertEquals("Data se nepodařilo načíst od 7:02", s.loadProblem)
+        assertEquals("Telefon není připojený k internetu.", s.loadReason)
+        assertEquals("Další pokus v 7:07. Zobrazuju poslední načtené hodnoty.", s.loadNext)
     }
 
     @Test fun lateWithoutErrorIsAlsoProblem() {
@@ -88,6 +96,7 @@ class ScreenStateTest {
         val now = fetched.plus(interval).plusSeconds(31)
         val s = build(WeatherState(obs, fetchedAt = fetched), now)
         assertEquals("Data se nepodařilo načíst od 7:02", s.loadProblem)
+        assertEquals("Data nepřišla v nastaveném intervalu.", s.loadReason)
     }
 
     @Test fun onTimeIsNoProblem() {
@@ -97,8 +106,9 @@ class ScreenStateTest {
     }
 
     @Test fun neverLoaded() {
-        val s = build(WeatherState(error = "Bez internetu"), measured)
-        assertEquals("Data se nepodařilo načíst: Bez internetu", s.loadProblem)
+        val s = build(WeatherState(error = "Telefon není připojený k internetu."), measured)
+        assertEquals("Data se nepodařilo načíst", s.loadProblem)
+        assertEquals("Zkouším znovu.", s.loadNext)
         assertEquals("Zatím žádná data", s.statusLine)
         assertEquals("– °C", s.temperature)
         assertNull(s.stationOnline)
@@ -108,7 +118,7 @@ class ScreenStateTest {
         val now = measured.plus(Duration.ofMinutes(20))
         val s = build(WeatherState(obs, fetchedAt = now), now)
         assertEquals(false, s.stationOnline)
-        assertTrue(s.statusLine.startsWith("offline · poslední měření 7:01"))
+        assertEquals("Stanice neposílá data od 7:01 (před 20 min)", s.statusLine)
     }
 
     @Test fun numbers() {

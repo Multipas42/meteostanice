@@ -49,7 +49,7 @@ class WeatherRepository(
             throw e
         } catch (e: Exception) {
             _state.update {
-                it.copy(error = e.message ?: "Neznámá chyba", isLoading = false)
+                it.copy(error = describeFailure(e, stationIdProvider()), isLoading = false)
             }
         }
     }

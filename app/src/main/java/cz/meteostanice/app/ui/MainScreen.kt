@@ -72,7 +72,7 @@ fun MainScreen(state: ScreenState, onRefresh: () -> Unit, onOpenSettings: () -> 
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 Header(state, onOpenSettings)
-                state.loadProblem?.let { LoadProblemBanner(it) }
+                state.loadProblem?.let { LoadProblemBanner(it, state.loadReason, state.loadNext) }
                 Text(state.temperature, fontSize = 56.sp, fontWeight = FontWeight.SemiBold)
                 Text(
                     state.feelsLike,
@@ -132,7 +132,7 @@ private fun Header(state: ScreenState, onOpenSettings: () -> Unit) {
 
 /** Červený pruh: data se nepodařilo načíst v nastaveném intervalu. */
 @Composable
-private fun LoadProblemBanner(text: String) {
+private fun LoadProblemBanner(text: String, reason: String?, next: String?) {
     Surface(
         color = MaterialTheme.colorScheme.errorContainer,
         contentColor = MaterialTheme.colorScheme.onErrorContainer,
@@ -143,7 +143,8 @@ private fun LoadProblemBanner(text: String) {
     ) {
         Column(Modifier.padding(12.dp)) {
             Text(text, fontWeight = FontWeight.SemiBold)
-            Text("Zobrazuju poslední načtené hodnoty.", style = MaterialTheme.typography.bodySmall)
+            reason?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
+            next?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
         }
     }
 }
@@ -234,7 +235,9 @@ private fun MainScreenPreview() {
     val sample = ScreenState(
         stationTitle = "Slezak Hill · IBRNO343", stationOnline = true,
         statusLine = "online · změřeno 7:01 (před 2 min)",
-        loadProblem = "Data se nepodařilo načíst od 7:01 (Stránka nedostupná)",
+        loadProblem = "Data se nepodařilo načíst od 7:01",
+        loadReason = "Telefon není připojený k internetu.",
+        loadNext = "Další pokus v 7:06. Zobrazuju poslední načtené hodnoty.",
         temperature = "−2,3 °C", feelsLike = "pocitově −2,3 °C",
         windSpeed = "0,0 m/s · 0,0 km/h", windDetail = "nárazy 0,0 m/s · 0,0 km/h · směr S (0°)",
         windTone = TileTone.GREEN, windArrowDeg = 180f,
