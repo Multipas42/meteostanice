@@ -37,7 +37,11 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -188,10 +192,31 @@ private fun WindTile(state: ScreenState) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text("Vítr", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text(state.windSpeed, fontSize = 26.sp, fontWeight = FontWeight.SemiBold)
-                Text(state.windDetail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(withBoldSeparator(state.windSpeed), fontSize = 26.sp, fontWeight = FontWeight.SemiBold)
+                Text(
+                    withBoldSeparator(state.windDetail),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
             state.windArrowDeg?.let { deg -> WindArrow(deg) }
+        }
+    }
+}
+
+/** Oddělovač m/s | km/h vykreslí extra tučně v barvě hlavního textu (černá ve světlém režimu). */
+@Composable
+private fun withBoldSeparator(text: String): AnnotatedString {
+    val ink = MaterialTheme.colorScheme.onSurface
+    val sep = UNIT_SEPARATOR.trim()
+    return buildAnnotatedString {
+        text.split(UNIT_SEPARATOR).forEachIndexed { i, part ->
+            if (i > 0) {
+                append("  ")
+                withStyle(SpanStyle(fontWeight = FontWeight.Black, color = ink)) { append(sep) }
+                append("  ")
+            }
+            append(part)
         }
     }
 }
@@ -242,7 +267,7 @@ private fun MainScreenPreview() {
         loadReason = "Telefon není připojený k internetu.",
         loadNext = "Další pokus v 7:06. Zobrazuju poslední načtené hodnoty.",
         temperature = "−2,3 °C", feelsLike = "pocitově −2,3 °C",
-        windSpeed = "0,0 m/s · 0,0 km/h", windDetail = "nárazy 0,0 m/s · 0,0 km/h · směr S (0°)",
+        windSpeed = "0,0 m/s | 0,0 km/h", windDetail = "nárazy 0,0 m/s | 0,0 km/h · směr S (0°)",
         windTone = TileTone.GREEN, windArrowDeg = 180f,
         precipRate = "0,0 mm/h", precipTotal = "dnes 0,0 mm", rainTone = TileTone.GREEN, pressure = "1017,3 hPa",
         humidity = "92 %", dewPoint = "−3,2 °C", uvIndex = "0", uvLevel = "nízký",

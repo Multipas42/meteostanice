@@ -70,9 +70,12 @@ fun rainTone(rateMmPerHour: Double?): TileTone = when {
     else -> TileTone.GREEN
 }
 
-/** Rychlost větru textem podle zvolené jednotky; u „obojí“ m/s a za tečkou km/h. */
+/** Oddělovač m/s a km/h; obrazovka ho kreslí tučně a černě. */
+const val UNIT_SEPARATOR = " | "
+
+/** Rychlost větru textem podle zvolené jednotky; u „obojí“ m/s, oddělovač a km/h. */
 fun formatWind(kmh: Double?, unit: WindUnit): String = when (unit) {
-    WindUnit.BOTH -> "${formatNumber(kmh?.let { Units.kmhToMs(it) }, 1)} m/s · ${formatNumber(kmh, 1)} km/h"
+    WindUnit.BOTH -> "${formatNumber(kmh?.let { Units.kmhToMs(it) }, 1)} m/s$UNIT_SEPARATOR${formatNumber(kmh, 1)} km/h"
     else -> "${formatNumber(kmh?.let { unit.fromKmh(it) }, 1)} ${unit.label}"
 }
 
