@@ -6,6 +6,9 @@ on:
   pull_request:
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -20,7 +23,21 @@ jobs:
         run: ./gradlew testDebugUnitTest --stacktrace
       - name: Sestavit ladicí APK
         run: ./gradlew assembleDebug --stacktrace
+      - name: Připravit soubor
+        run: cp app/build/outputs/apk/debug/app-debug.apk meteostanice.apk
       - uses: actions/upload-artifact@v4
         with:
           name: meteostanice-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
+          path: meteostanice.apk
+      # Nejnovější sestavení jako „vydání“ s přímým odkazem ke stažení do telefonu.
+      - name: Zveřejnit ke stažení (Releases)
+        if: github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete nejnovejsi --cleanup-tag --yes || true
+          gh release create nejnovejsi meteostanice.apk \
+            --target "$GITHUB_SHA" \
+            --prerelease \
+            --title "Nejnovější verze (${GITHUB_REF_NAME})" \
+            --notes "Sestaveno z větve ${GITHUB_REF_NAME}, commit ${GITHUB_SHA::7}. Stáhni meteostanice.apk a nainstaluj."
