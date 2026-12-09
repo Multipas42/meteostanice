@@ -32,7 +32,7 @@ fun parseRelease(json: String): LatestRelease {
 fun compareVersions(latest: LatestRelease, myRun: Int, mySha: String): UpdateStatus = when {
     latest.runNumber != null ->
         if (latest.runNumber > myRun) UpdateStatus.Available("0.2.${latest.runNumber}") else UpdateStatus.UpToDate
-    latest.sha.isEmpty() || mySha.length < 7 -> UpdateStatus.Unknown
+    latest.sha.isEmpty() || !mySha.matches(Regex("[0-9a-f]{7,}")) -> UpdateStatus.Unknown
     latest.sha.startsWith(mySha) -> UpdateStatus.UpToDate
     else -> UpdateStatus.Available(null)
 }
