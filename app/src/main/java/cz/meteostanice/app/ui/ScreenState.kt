@@ -1,0 +1,125 @@
+package cz.meteostanice.app.ui
+
+import cz.meteostanice.app.data.WeatherState
+import cz.meteostanice.app.domain.DEFAULT_OFFLINE_THRESHOLD
+import cz.meteostanice.app.domain.StationStatus
+import cz.meteostanice.app.domain.WindUnit
+import cz.meteostanice.app.domain.compassDirection
+import cz.meteostanice.app.domain.stationStatus
+import cz.meteostanice.app.domain.uvLevel
+import java.time.Duration
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+
+/** Hotové texty pro obrazovku. Čistá data bez Androidu, aby šla testovat. */
+data class ScreenState(
+    val stationTitle: String,
+    /** null = ještě nebylo nic načteno */
+    val stationOnline: Boolean?,
+    val statusLine: String,
+    /** Červený pruh, když se data nedaří načíst; null = vše v pořádku. */
+    val loadProblem: String?,
+    val temperature: String,
+    val feelsLike: String,
+    val windSpeed: String,
+    val windDetail: String,
+    /** Úhel šipky větru: kam vítr fouká (odkud + 180°); null = neznámý. */
+    val windArrowDeg: Float?,
+    val precipRate: String,
+    val precipTotal: String,
+    val pressure: String,
+    val humidity: String,
+    val dewPoint: String,
+    val uvIndex: String,
+    val uvLevel: String,
+    val solar: String,
+    val isLoading: Boolean,
+)
+
+private val CS = Locale.forLanguageTag("cs-CZ")
+private const val DASH = "–"
+private val TIME = DateTimeFormatter.ofPattern("H:mm", CS)
+
+/** Číslo s daným počtem desetinných míst, desetinná čárka, skutečné minus. */
+fun formatNumber(value: Double?, decimals: Int): String {
+    if (value == null || value.isNaN()) return DASH
+    val text = String.format(CS, "%.${decimals}f", value).replace('-', '−')
+    // "−0,0" nechceme
+    return if (text.trimStart('−').all { it == '0' || it == ',' }) text.trimStart('−') else text
+}
+
+fun formatAge(age: Duration): String {
+    val minutes = age.toMinutes().coerceAtLeast(0)
+    return when {
+        minutes < 1 -> "právě teď"
+        minutes < 60 -> "před $minutes min"
+        else -> "před ${minutes / 60} h ${minutes % 60} min"
+    }
+}
+
+/**
+ * Kdy je načtení dat „pozdě“: poslední úspěšné stažení je starší než
+ * interval obnovy + rezerva na samotné stažení.
+ */
+val LOAD_GRACE: Duration = Duration.ofSeconds(30)
+
+fun buildScreenState(
+    state: WeatherState,
+    stationId: String,
+    stationName: String,
+    now: Instant,
+    refreshInterval: Duration,
+    windUnit: WindUnit,
+    zone: ZoneId,
+    offlineThreshold: Duration = DEFAULT_OFFLINE_THRESHOLD,
+): ScreenState {
+    val o = state.observation
+    fun time(i: Instant) = TIME.format(i.atZone(zone))
+
+    val late = state.fetchedAt != null &&
+        Duration.between(state.fetchedAt, now) > refreshInterval.plus(LOAD_GRACE)
+    val loadProblem = when {
+        state.error == null && !late -> null
+        state.fetchedAt == null -> "Data se nepodařilo načíst" +
+            (state.error?.let { ": $it" } ?: "")
+        else -> "Data se nepodařilo načíst od ${time(state.fetchedAt)}" +
+            (state.error?.let { " ($it)" } ?: "")
+    }
+
+    val online = o?.let { stationStatus(it.observedAt, now, offlineThreshold) == StationStatus.ONLINE }
+    val statusLine = when {
+        o == null && state.isLoading -> "Načítám…"
+        o == null -> "Zatím žádná data"
+        online == true -> "online · změřeno ${time(o.observedAt)} (${formatAge(Duration.between(o.observedAt, now))})"
+        else -> "offline · poslední měření ${time(o.observedAt)} (${formatAge(Duration.between(o.observedAt, now))})"
+    }
+
+    val unit = windUnit.label
+    val wind = o?.windSpeedKmh?.let { windUnit.fromKmh(it) }
+    val gust = o?.windGustKmh?.let { windUnit.fromKmh(it) }
+    val dir = o?.windDirectionDeg
+    val dirText = dir?.let { "${compassDirection(it)} (${formatNumber(it, 0)}°)" } ?: DASH
+
+    return ScreenState(
+        stationTitle = "$stationName · $stationId",
+        stationOnline = online,
+        statusLine = statusLine,
+        loadProblem = loadProblem,
+        temperature = "${formatNumber(o?.temperatureC, 1)} °C",
+        feelsLike = "pocitově ${formatNumber(o?.feelsLikeC, 1)} °C",
+        windSpeed = "${formatNumber(wind, 1)} $unit",
+        windDetail = "nárazy ${formatNumber(gust, 1)} $unit · směr $dirText",
+        windArrowDeg = dir?.let { ((it + 180.0) % 360.0).toFloat() },
+        precipRate = "${formatNumber(o?.precipRateMmPerHour, 1)} mm/h",
+        precipTotal = "dnes ${formatNumber(o?.precipTotalMm, 1)} mm",
+        pressure = "${formatNumber(o?.pressureHpa, 0)} hPa",
+        humidity = "${formatNumber(o?.humidityPercent, 0)} %",
+        dewPoint = "${formatNumber(o?.dewPointC, 1)} °C",
+        uvIndex = formatNumber(o?.uvIndex, 0),
+        uvLevel = o?.uvIndex?.let { uvLevel(it) } ?: "",
+        solar = "${formatNumber(o?.solarRadiationWm2, 0)} W/m²",
+        isLoading = state.isLoading,
+    )
+}

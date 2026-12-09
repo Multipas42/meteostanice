@@ -1,0 +1,188 @@
+package cz.meteostanice.app.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+
+private val OnlineGreen = Color(0xFF2E9E44)
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun MainScreen(state: ScreenState, onRefresh: () -> Unit) {
+    Scaffold { padding ->
+        PullToRefreshBox(
+            isRefreshing = state.isLoading,
+            onRefresh = onRefresh,
+            modifier = Modifier.fillMaxSize().padding(padding),
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Header(state)
+                state.loadProblem?.let { LoadProblemBanner(it) }
+                Text(state.temperature, fontSize = 56.sp, fontWeight = FontWeight.SemiBold)
+                Text(
+                    state.feelsLike,
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                WindTile(state)
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Tile("Srážky", state.precipRate, state.precipTotal, Modifier.weight(1f))
+                    Tile("Tlak", state.pressure, null, Modifier.weight(1f))
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Tile("Vlhkost", state.humidity, null, Modifier.weight(1f))
+                    Tile("Rosný bod", state.dewPoint, null, Modifier.weight(1f))
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Tile("UV index", state.uvIndex, state.uvLevel, Modifier.weight(1f))
+                    Tile("Sluneční záření", state.solar, null, Modifier.weight(1f))
+                }
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    "Zdroj: Weather Underground\nstažením dolů obnovíš",
+                    modifier = Modifier.fillMaxWidth(),
+                    textAlign = TextAlign.Center,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun Header(state: ScreenState) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(state.stationTitle, style = MaterialTheme.typography.titleLarge)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            val dot = when (state.stationOnline) {
+                true -> OnlineGreen
+                false -> MaterialTheme.colorScheme.error
+                null -> MaterialTheme.colorScheme.outline
+            }
+            Box(Modifier.size(8.dp).background(dot, CircleShape))
+            Spacer(Modifier.size(8.dp))
+            Text(
+                state.statusLine,
+                style = MaterialTheme.typography.bodyMedium,
+                color = if (state.stationOnline == false) MaterialTheme.colorScheme.error
+                else MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+/** Červený pruh: data se nepodařilo načíst v nastaveném intervalu. */
+@Composable
+private fun LoadProblemBanner(text: String) {
+    Surface(
+        color = MaterialTheme.colorScheme.errorContainer,
+        contentColor = MaterialTheme.colorScheme.onErrorContainer,
+        shape = RoundedCornerShape(12.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .border(2.dp, MaterialTheme.colorScheme.error, RoundedCornerShape(12.dp)),
+    ) {
+        Column(Modifier.padding(12.dp)) {
+            Text(text, fontWeight = FontWeight.SemiBold)
+            Text("Zobrazuju poslední načtené hodnoty.", style = MaterialTheme.typography.bodySmall)
+        }
+    }
+}
+
+@Composable
+private fun TileSurface(modifier: Modifier, content: @Composable () -> Unit) {
+    Surface(
+        color = MaterialTheme.colorScheme.surfaceVariant,
+        shape = RoundedCornerShape(16.dp),
+        modifier = modifier,
+    ) {
+        Box(Modifier.padding(16.dp)) { content() }
+    }
+}
+
+@Composable
+private fun Tile(label: String, value: String, sub: String?, modifier: Modifier = Modifier) {
+    TileSurface(modifier.height(96.dp)) {
+        Column {
+            Text(label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(value, fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
+            if (!sub.isNullOrEmpty()) {
+                Text(sub, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+    }
+}
+
+@Composable
+private fun WindTile(state: ScreenState) {
+    TileSurface(Modifier.fillMaxWidth()) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("Vítr", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(state.windSpeed, fontSize = 26.sp, fontWeight = FontWeight.SemiBold)
+                Text(state.windDetail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            state.windArrowDeg?.let { deg ->
+                Box(
+                    Modifier.size(52.dp).border(1.dp, MaterialTheme.colorScheme.outline, CircleShape),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    // šipka ↑ otočená tam, kam vítr fouká
+                    Text("↑", fontSize = 28.sp, color = MaterialTheme.colorScheme.primary, modifier = Modifier.rotate(deg))
+                }
+            }
+        }
+    }
+}
+
+@Preview(showBackground = true, heightDp = 900)
+@Composable
+private fun MainScreenPreview() {
+    val sample = ScreenState(
+        stationTitle = "Slezak Hill · IBRNO343", stationOnline = true,
+        statusLine = "online · změřeno 7:01 (před 2 min)",
+        loadProblem = "Data se nepodařilo načíst od 7:01 (Stránka nedostupná)",
+        temperature = "−2,3 °C", feelsLike = "pocitově −2,3 °C",
+        windSpeed = "0,0 m/s", windDetail = "nárazy 0,0 m/s · směr S (0°)", windArrowDeg = 180f,
+        precipRate = "0,0 mm/h", precipTotal = "dnes 0,0 mm", pressure = "1017 hPa",
+        humidity = "92 %", dewPoint = "−3,2 °C", uvIndex = "0", uvLevel = "nízký",
+        solar = "0 W/m²", isLoading = false,
+    )
+    MeteostaniceTheme { MainScreen(sample, onRefresh = {}) }
+}
