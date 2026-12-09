@@ -7,6 +7,9 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -80,17 +83,17 @@ fun MainScreen(state: ScreenState, onRefresh: () -> Unit, onOpenSettings: () -> 
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 WindTile(state)
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Tile("Srážky", state.precipRate, state.precipTotal, Modifier.weight(1f), state.rainTone)
-                    Tile("Tlak", state.pressure, null, Modifier.weight(1f))
+                Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Tile("Srážky", state.precipRate, state.precipTotal, Modifier.weight(1f).fillMaxHeight(), state.rainTone)
+                    Tile("Tlak", state.pressure, null, Modifier.weight(1f).fillMaxHeight())
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Tile("Vlhkost", state.humidity, null, Modifier.weight(1f))
-                    Tile("Rosný bod", state.dewPoint, null, Modifier.weight(1f))
+                Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Tile("Vlhkost", state.humidity, null, Modifier.weight(1f).fillMaxHeight())
+                    Tile("Rosný bod", state.dewPoint, null, Modifier.weight(1f).fillMaxHeight())
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Tile("UV index", state.uvIndex, state.uvLevel, Modifier.weight(1f))
-                    Tile("Sluneční záření", state.solar, null, Modifier.weight(1f))
+                Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Tile("UV index", state.uvIndex, state.uvLevel, Modifier.weight(1f).fillMaxHeight())
+                    Tile("Sluneční záření", state.solar, null, Modifier.weight(1f).fillMaxHeight())
                 }
                 Spacer(Modifier.height(8.dp))
                 Text(
@@ -156,7 +159,7 @@ private fun TileSurface(modifier: Modifier, tone: TileTone = TileTone.NEUTRAL, c
         shape = RoundedCornerShape(16.dp),
         modifier = modifier,
     ) {
-        Box(Modifier.padding(16.dp)) { content() }
+        Box(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) { content() }
     }
 }
 
@@ -168,7 +171,7 @@ private fun Tile(
     modifier: Modifier = Modifier,
     tone: TileTone = TileTone.NEUTRAL,
 ) {
-    TileSurface(modifier.height(96.dp), tone) {
+    TileSurface(modifier.heightIn(min = 88.dp), tone) {
         Column {
             Text(label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text(value, fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
