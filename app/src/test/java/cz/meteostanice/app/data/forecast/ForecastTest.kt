@@ -41,7 +41,7 @@ class ForecastTest {
         )
         assertEquals(4, s.forecastRows.size)
         val first = s.forecastRows[0]
-        assertEquals("0 °C", first.temperature) // −0,4 zaokrouhleno bez znaménka
+        assertEquals("0°", first.temperature) // −0,4 zaokrouhleno bez znaménka
         assertEquals("0,0 mm", first.precipitation)
         assertEquals("3 m/s", first.wind)
         assertEquals("🌨️", s.forecastRows[1].icon)

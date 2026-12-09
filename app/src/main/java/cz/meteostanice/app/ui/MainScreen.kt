@@ -23,7 +23,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -47,6 +49,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import cz.meteostanice.app.BuildConfig
 import cz.meteostanice.app.domain.BikeColor
 import cz.meteostanice.app.domain.BikeIndicator
 import cz.meteostanice.app.domain.BikeRing
@@ -70,7 +73,12 @@ private fun toneColor(tone: TileTone): Color {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun MainScreen(state: ScreenState, onRefresh: () -> Unit, onOpenSettings: () -> Unit = {}) {
+fun MainScreen(
+    state: ScreenState,
+    onRefresh: () -> Unit,
+    onOpenSettings: () -> Unit = {},
+    onUpdate: () -> Unit = {},
+) {
     Scaffold { padding ->
         PullToRefreshBox(
             isRefreshing = state.isLoading,
@@ -92,14 +100,14 @@ fun MainScreen(state: ScreenState, onRefresh: () -> Unit, onOpenSettings: () -> 
                 Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Tile("Srážky", state.precipRate, state.precipTotal, Modifier.weight(1f).fillMaxHeight(), state.rainTone)
                     // Odhad oblačnosti je hlavní údaj, W/m² pod ním; bez odhadu jen W/m².
-                    val hasSky = state.solarSub.isNotEmpty()
+                    val hasSky = state.solarCondition.isNotEmpty()
                     Tile(
                         "Sluneční záření",
-                        if (hasSky) state.solarSub else state.solar,
-                        if (hasSky) state.solar else null,
+                        if (hasSky) state.solarCondition else state.solar,
+                        if (hasSky) listOf(state.solarPercent, state.solar).filter { it.isNotEmpty() }.joinToString(" · ") else null,
                         Modifier.weight(1f).fillMaxHeight(),
                         state.solarTone, icon = state.solarIcon, smallSub = true,
-                        valueSize = if (hasSky) 18 else 22,
+                        valueSize = if (hasSky) 20 else 22,
                     )
                 }
                 Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -111,13 +119,7 @@ fun MainScreen(state: ScreenState, onRefresh: () -> Unit, onOpenSettings: () -> 
                     Tile("Tlak", state.pressure, null, Modifier.weight(1f).fillMaxHeight())
                 }
                 Spacer(Modifier.height(8.dp))
-                Text(
-                    "Zdroj: Weather Underground\nPředpověď: model ALADIN (ČHMÚ) přes Open-Meteo, CC BY 4.0\nstažením dolů obnovíš",
-                    modifier = Modifier.fillMaxWidth(),
-                    textAlign = TextAlign.Center,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                Footer(onUpdate)
             }
         }
     }
@@ -148,6 +150,29 @@ private fun Header(state: ScreenState, onOpenSettings: () -> Unit) {
     }
 }
 
+/** Patička: odkud jsou data, verze aplikace a tlačítko pro stažení nové verze. */
+@Composable
+private fun Footer(onUpdate: () -> Unit) {
+    val quiet = MaterialTheme.colorScheme.onSurfaceVariant
+    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+        HorizontalDivider()
+        Spacer(Modifier.height(8.dp))
+        Text("Aktuální data: Weather Underground, stanice ze stránky", style = MaterialTheme.typography.bodySmall, color = quiet)
+        Text("Předpověď: model ALADIN (ČHMÚ) přes Open-Meteo, CC BY 4.0", style = MaterialTheme.typography.bodySmall, color = quiet)
+        Text("Stažením obrazovky dolů obnovíš data", style = MaterialTheme.typography.bodySmall, color = quiet)
+        Spacer(Modifier.height(8.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                "Verze ${BuildConfig.VERSION_NAME} (${BuildConfig.GIT_SHA})",
+                style = MaterialTheme.typography.bodySmall,
+                color = quiet,
+                modifier = Modifier.padding(end = 12.dp),
+            )
+            OutlinedButton(onClick = onUpdate) { Text("Aktualizovat") }
+        }
+    }
+}
+
 /** Vlevo předpověď na nejbližší hodiny (2/3), tučná svislá čára, vpravo teplota a kolo (1/3). */
 @Composable
 private fun TemperatureAndForecast(state: ScreenState) {
@@ -167,12 +192,12 @@ private fun TemperatureAndForecast(state: ScreenState) {
             }
             state.forecastRows.forEach { r ->
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    val small = MaterialTheme.typography.bodyMedium
-                    Text(r.time, style = small, modifier = Modifier.weight(1.1f))
-                    Text(r.icon, style = small, modifier = Modifier.weight(0.8f))
-                    Text(r.temperature, style = small, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1.1f))
-                    Text(r.precipitation, style = small, modifier = Modifier.weight(1.3f))
-                    Text(r.wind, style = small, modifier = Modifier.weight(1.2f))
+                    val small = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp)
+                    Text(r.time, style = small, maxLines = 1, softWrap = false, modifier = Modifier.weight(1.15f))
+                    Text(r.icon, style = small, maxLines = 1, softWrap = false, modifier = Modifier.weight(0.7f))
+                    Text(r.temperature, style = small, maxLines = 1, softWrap = false, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(0.8f))
+                    Text(r.precipitation, style = small, maxLines = 1, softWrap = false, modifier = Modifier.weight(1.3f))
+                    Text(r.wind, style = small, maxLines = 1, softWrap = false, modifier = Modifier.weight(1.1f))
                 }
             }
         }
@@ -183,7 +208,15 @@ private fun TemperatureAndForecast(state: ScreenState) {
                 .fillMaxHeight()
                 .background(MaterialTheme.colorScheme.onSurface),
         )
-        Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(
+            Modifier
+                .weight(1f)
+                .fillMaxHeight()
+                .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(16.dp))
+                .padding(vertical = 8.dp, horizontal = 4.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
+        ) {
             Text(state.temperature, fontSize = 30.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
             Text(
                 state.feelsLike,
@@ -302,20 +335,18 @@ private fun Tile(
     valueSize: Int = 22,
 ) {
     TileSurface(modifier.heightIn(min = 88.dp), tone) {
-        Box(Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(end = if (icon.isNotEmpty()) 42.dp else 0.dp)) {
-                Text(label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text(value, fontSize = valueSize.sp, fontWeight = FontWeight.SemiBold)
-                if (!sub.isNullOrEmpty()) {
-                    Text(
-                        sub,
-                        style = if (smallSub) MaterialTheme.typography.labelSmall else MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
+        Column(Modifier.fillMaxWidth()) {
+            Text(label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(value, fontSize = valueSize.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                if (icon.isNotEmpty()) Text(icon, fontSize = 34.sp)
             }
-            if (icon.isNotEmpty()) {
-                Text(icon, fontSize = 34.sp, modifier = Modifier.align(Alignment.TopEnd))
+            if (!sub.isNullOrEmpty()) {
+                Text(
+                    sub,
+                    style = if (smallSub) MaterialTheme.typography.labelSmall else MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
         }
     }
@@ -411,7 +442,7 @@ private fun MainScreenPreview() {
         windTone = TileTone.GREEN, windArrowDeg = 180f,
         precipRate = "0,0 mm/h", precipTotal = "dnes 0,0 mm", rainTone = TileTone.GREEN, pressure = "1017,3 hPa",
         humidity = "92 %", dewPoint = "−3,2 °C", uvIndex = "0", uvLevel = "nízký",
-        solar = "0,0 W/m²", solarSub = "zataženo · 16 % jasna", solarIcon = "☁️", solarTone = TileTone.GREY, isLoading = false,
+        solar = "0,0 W/m²", solarSub = "zataženo · 16 % jasna", solarIcon = "☁️", solarCondition = "zataženo", solarPercent = "16 % jasna", solarTone = TileTone.GREY, isLoading = false,
     )
     MeteostaniceTheme { MainScreen(sample, onRefresh = {}) }
 }

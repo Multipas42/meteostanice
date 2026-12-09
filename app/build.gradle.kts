@@ -12,8 +12,12 @@ android {
         applicationId = "cz.meteostanice.app"
         minSdk = 26 // Android 8.0
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.1.0"
+        // Číslo sestavení z GitHub Actions; lokálně 1.
+        val run = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1
+        versionCode = run
+        versionName = "0.2.$run"
+        val sha = System.getenv("GITHUB_SHA")?.take(7) ?: "lokální"
+        buildConfigField("String", "GIT_SHA", "\"$sha\"")
     }
 
     signingConfigs {
@@ -42,6 +46,7 @@ android {
     }
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 }
 

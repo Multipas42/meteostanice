@@ -54,6 +54,10 @@ data class ScreenState(
     val solarSub: String,
     /** Ikonka oblačnosti, prázdná když nejde určit. */
     val solarIcon: String,
+    /** Jen slovo odhadu, např. „zataženo“. */
+    val solarCondition: String = "",
+    /** Jen procento, např. „14 % jasna“. */
+    val solarPercent: String = "",
     val solarTone: TileTone,
     val isLoading: Boolean,
     /** Nejbližší hodiny předpovědi; prázdné když ještě není načtená. */
@@ -187,7 +191,7 @@ fun buildScreenState(
             ForecastRow(
                 time = time(h.time),
                 icon = weatherIcon(h.weatherCode),
-                temperature = "${formatNumber(h.temperatureC, 0)} °C",
+                temperature = "${formatNumber(h.temperatureC, 0)}°",
                 precipitation = "${formatNumber(h.precipitationMm, 1)} mm",
                 wind = "${formatNumber(h.windKmh?.let { windShort.fromKmh(it) }, 0)} ${windShort.label}",
             )
@@ -222,6 +226,8 @@ fun buildScreenState(
         solar = "${formatNumber(o?.solarRadiationWm2, 1)} W/m²",
         solarSub = sky?.let { e -> e.condition.label + (e.percentOfClear?.let { " · $it % jasna" } ?: "") } ?: "",
         solarIcon = sky?.condition?.icon ?: "",
+        solarCondition = sky?.condition?.label ?: "",
+        solarPercent = sky?.percentOfClear?.let { "$it % jasna" } ?: "",
         solarTone = when (sky?.condition) {
             SkyCondition.SUNNY -> TileTone.YELLOW
             SkyCondition.PARTLY -> TileTone.BLUE

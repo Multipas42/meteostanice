@@ -1,6 +1,8 @@
 package cz.meteostanice.app
 
 import android.content.Context
+import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
@@ -36,6 +38,10 @@ import cz.meteostanice.app.ui.SettingsActions
 import cz.meteostanice.app.ui.SettingsScreen
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
+
+/** Vždy nejnovější sestavení (GitHub Releases, tag „nejnovejsi“). */
+private const val UPDATE_URL =
+    "https://github.com/Multipas42/meteostanice/releases/download/nejnovejsi/meteostanice.apk"
 
 private val Context.settingsStore by preferencesDataStore(name = "settings")
 
@@ -88,6 +94,9 @@ class MainActivity : ComponentActivity() {
                             it,
                             onRefresh = { scope.launch { vm.manualRefresh() } },
                             onOpenSettings = { showSettings = true },
+                            onUpdate = {
+                                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(UPDATE_URL)))
+                            },
                         )
                     }
                 }
