@@ -147,6 +147,11 @@ private fun Header(state: ScreenState, onOpenSettings: () -> Unit) {
                 else MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
+        Text(
+            "Stažením obrazovky dolů obnovíš data",
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }
 
@@ -159,7 +164,6 @@ private fun Footer(onUpdate: () -> Unit) {
         Spacer(Modifier.height(8.dp))
         Text("Aktuální data: Weather Underground, stanice ze stránky", style = MaterialTheme.typography.bodySmall, color = quiet)
         Text("Předpověď: model ALADIN (ČHMÚ) přes Open-Meteo, CC BY 4.0", style = MaterialTheme.typography.bodySmall, color = quiet)
-        Text("Stažením obrazovky dolů obnovíš data", style = MaterialTheme.typography.bodySmall, color = quiet)
         Spacer(Modifier.height(8.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
