@@ -2,32 +2,32 @@ package cz.meteostanice.app.ui
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableDoubleStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -38,29 +38,36 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import cz.meteostanice.app.data.radar.ChmiRadar
-import cz.meteostanice.app.data.radar.MapWindow
 import cz.meteostanice.app.data.radar.Mercator
 import cz.meteostanice.app.data.radar.RadarFrame
 import cz.meteostanice.app.data.radar.RadarState
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import kotlin.math.floor
+import kotlin.math.ln
 import kotlin.math.roundToInt
 
-/** Poloměr výřezu kolem stanice v km (výřez je tedy 150 × 150 km). */
-private const val HALF_KM = 75.0
-private const val TILE_ZOOM = 9
+/** Výchozí šířka výřezu a meze přiblížení (km). */
+private const val DEFAULT_KM = 40.0
+private const val MIN_KM = 10.0
+private const val MAX_KM = 200.0
 private val clock = DateTimeFormatter.ofPattern("H:mm")
 
+/** Klíč dlaždice OSM. */
+private data class TileKey(val z: Int, val x: Int, val y: Int)
+
 /**
- * Druhá stránka: radar ČHMÚ ve výřezu kolem stanice.
- * Klepnutí spustí / zastaví animaci (hodina zpět + předpověď na hodinu).
+ * Druhá stránka: radar ČHMÚ kolem stanice.
+ * Dva prsty = zoom, jeden = posun, klepnutí = animace, dvojklep = výchozí výřez.
  */
 @Composable
 fun RadarScreen(
@@ -69,14 +76,40 @@ fun RadarScreen(
     lon: Double,
     loadTile: suspend (z: Int, x: Int, y: Int) -> android.graphics.Bitmap?,
     onLoadAnimation: suspend () -> Unit,
+    onBack: () -> Unit = {},
 ) {
-    val window = remember(lat, lon) { MapWindow.around(lat, lon, HALF_KM) }
-    val tiles = remember(window) { mutableStateMapOf<Pair<Int, Int>, ImageBitmap>() }
-    LaunchedEffect(window) {
-        val n = 1 shl TILE_ZOOM
-        for (ty in floor(window.top * n).toInt()..floor(window.bottom * n).toInt()) {
-            for (tx in floor(window.left * n).toInt()..floor(window.right * n).toInt()) {
-                if ((tx to ty) !in tiles) loadTile(TILE_ZOOM, tx, ty)?.let { tiles[tx to ty] = it.asImageBitmap() }
+    // Výřez v jednotkách Mercatoru: střed a šířka.
+    val defaultWidth = remember(lat) { Mercator.kmToUnits(DEFAULT_KM, lat) }
+    val minWidth = remember(lat) { Mercator.kmToUnits(MIN_KM, lat) }
+    val maxWidth = remember(lat) { Mercator.kmToUnits(MAX_KM, lat) }
+    var cx by remember(lon) { mutableDoubleStateOf(Mercator.x(lon)) }
+    var cy by remember(lat) { mutableDoubleStateOf(Mercator.y(lat)) }
+    var width by remember(lat) { mutableDoubleStateOf(defaultWidth) }
+    var px by remember { mutableStateOf(IntSize.Zero) }
+
+    // Podrobnost mapy podle přiblížení: dlaždice ~256 px na obrazovce.
+    val zoom = if (px.width == 0) 10 else
+        (ln(px.width / (width * 256.0)) / ln(2.0)).roundToInt().coerceIn(6, 15)
+    val tiles = remember { mutableStateMapOf<TileKey, ImageBitmap>() }
+    val loading = remember { mutableStateMapOf<TileKey, Boolean>() }
+    val scope = rememberCoroutineScope()
+    if (px.width > 0) {
+        val h = width * px.height / px.width
+        val n = 1 shl zoom
+        val x0 = floor((cx - width / 2) * n).toInt()
+        val x1 = floor((cx + width / 2) * n).toInt()
+        val y0 = floor((cy - h / 2) * n).toInt()
+        val y1 = floor((cy + h / 2) * n).toInt()
+        LaunchedEffect(zoom, x0, x1, y0, y1) {
+            if (tiles.size > 300) tiles.keys.filter { it.z != zoom }.forEach { tiles.remove(it) }
+            for (ty in y0..y1) for (tx in x0..x1) {
+                val k = TileKey(zoom, tx, ty)
+                if (k in tiles || loading[k] == true) continue
+                loading[k] = true
+                scope.launch {
+                    loadTile(k.z, k.x, k.y)?.let { tiles[k] = it.asImageBitmap() }
+                    loading.remove(k)
+                }
             }
         }
     }
@@ -108,26 +141,52 @@ fun RadarScreen(
             Modifier
                 .fillMaxSize()
                 .statusBarsPadding()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+                .padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            Text("Radar ČHMÚ", style = MaterialTheme.typography.titleLarge)
-            Text(
-                frameLabel(frame),
-                style = MaterialTheme.typography.bodyMedium,
-                color = if ((frame?.leadMinutes ?: 0) > 0) MaterialTheme.colorScheme.tertiary
-                else MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                TextButton(onClick = onBack) { Text("‹ Počasí") }
+                Column(Modifier.weight(1f)) {
+                    Text("Radar ČHMÚ", style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        frameLabel(frame),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if ((frame?.leadMinutes ?: 0) > 0) MaterialTheme.colorScheme.tertiary
+                        else MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
             Box(
                 Modifier
                     .fillMaxWidth()
-                    .aspectRatio(1f)
+                    .weight(1f)
                     .clip(RoundedCornerShape(16.dp))
                     .background(Color(0xFFE8E8E8))
-                    .clickable(enabled = frames.isNotEmpty()) { playing = !playing },
+                    .onSizeChanged { px = it }
+                    .pointerInput(lat, lon) {
+                        detectTapGestures(
+                            onTap = { playing = !playing },
+                            onDoubleTap = {
+                                cx = Mercator.x(lon); cy = Mercator.y(lat); width = defaultWidth
+                            },
+                        )
+                    }
+                    .pointerInput(lat, lon) {
+                        detectTransformGestures { centroid, pan, gestureZoom, _ ->
+                            if (size.width == 0) return@detectTransformGestures
+                            val unitsPerPx = width / size.width
+                            // bod pod prsty zůstane na místě
+                            val fx = cx + (centroid.x - size.width / 2f) * unitsPerPx
+                            val fy = cy + (centroid.y - size.height / 2f) * unitsPerPx
+                            val newWidth = (width / gestureZoom).coerceIn(minWidth, maxWidth)
+                            val k = newWidth / width
+                            cx = fx - (fx - cx) * k - pan.x * newWidth / size.width
+                            cy = fy - (fy - cy) * k - pan.y * newWidth / size.width
+                            width = newWidth
+                        }
+                    },
             ) {
-                RadarMap(window, tiles, radarImage, lat, lon)
+                RadarMap(cx, cy, width, tiles, radarImage, lat, lon)
                 if (state.isLoading) {
                     CircularProgressIndicator(Modifier.align(Alignment.Center))
                 } else if (!playing && frames.isNotEmpty()) {
@@ -142,17 +201,26 @@ fun RadarScreen(
                             .padding(horizontal = 10.dp, vertical = 4.dp),
                     )
                 }
+                Text(
+                    "${(width / Mercator.kmToUnits(1.0, lat)).roundToInt()} km",
+                    fontSize = 11.sp,
+                    color = Color(0xFF333333),
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(8.dp)
+                        .background(Color(0xCCFFFFFF), RoundedCornerShape(6.dp))
+                        .padding(horizontal = 6.dp, vertical = 2.dp),
+                )
             }
             state.error?.let {
                 Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
             }
             Legend()
-            Spacer(Modifier.height(4.dp))
             Text(
-                "Radar: ČHMÚ (otevřená data) · Mapa: © přispěvatelé OpenStreetMap\n" +
-                    "Výřez 150 × 150 km, tečka = stanice. Předpověď je posun srážek spočítaný ČHMÚ.",
-                style = MaterialTheme.typography.bodySmall,
+                "Radar: ČHMÚ · Mapa: © přispěvatelé OpenStreetMap · dvojklep = výchozí výřez",
+                style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(bottom = 16.dp),
             )
         }
     }
@@ -166,49 +234,50 @@ private fun frameLabel(f: RadarFrame?): String {
 
 @Composable
 private fun RadarMap(
-    w: MapWindow,
-    tiles: Map<Pair<Int, Int>, ImageBitmap>,
+    cx: Double,
+    cy: Double,
+    width: Double,
+    tiles: Map<TileKey, ImageBitmap>,
     radar: ImageBitmap?,
     lat: Double,
     lon: Double,
 ) {
     val dot = MaterialTheme.colorScheme.error
     Canvas(Modifier.fillMaxSize()) {
-        val scale = size.width / w.size
-        val n = 1 shl TILE_ZOOM
-        val tilePx = (scale / n).toFloat()
-        tiles.forEach { (key, img) ->
-            val (tx, ty) = key
-            val left = ((tx.toDouble() / n - w.left) * scale).toFloat()
-            val top = ((ty.toDouble() / n - w.top) * scale).toFloat()
-            drawImage(
-                img,
-                dstOffset = IntOffset(left.roundToInt(), top.roundToInt()),
-                dstSize = IntSize(tilePx.roundToInt() + 1, tilePx.roundToInt() + 1),
-            )
+        val scale = size.width / width // px na jednotku Mercatoru
+        val left = cx - width / 2
+        val top = cy - (size.height / scale) / 2
+        fun sx(x: Double) = ((x - left) * scale).toFloat()
+        fun sy(y: Double) = ((y - top) * scale).toFloat()
+        val right = left + width
+        val bottom = top + size.height / scale
+        // hrubší dlaždice první, podrobnější přes ně
+        tiles.entries.sortedBy { it.key.z }.forEach { (k, img) ->
+            val n = (1 shl k.z).toDouble()
+            val tx0 = k.x / n
+            val ty0 = k.y / n
+            if (tx0 > right || tx0 + 1 / n < left || ty0 > bottom || ty0 + 1 / n < top) return@forEach
+            val l = sx(tx0).roundToInt()
+            val t = sy(ty0).roundToInt()
+            val r = sx(tx0 + 1 / n).roundToInt()
+            val b = sy(ty0 + 1 / n).roundToInt()
+            drawImage(img, dstOffset = IntOffset(l, t), dstSize = IntSize(r - l, b - t), filterQuality = FilterQuality.Low)
         }
-        // lehce zesvětlit mapu, ať vyniknou srážky
-        drawRect(Color.White.copy(alpha = 0.25f))
+        drawRect(Color.White.copy(alpha = 0.2f))
         if (radar != null) {
-            val rx0 = Mercator.x(ChmiRadar.WEST)
-            val rx1 = Mercator.x(ChmiRadar.EAST)
-            val ry0 = Mercator.y(ChmiRadar.NORTH)
-            val ry1 = Mercator.y(ChmiRadar.SOUTH)
-            val px = radar.width / (rx1 - rx0)
-            val py = radar.height / (ry1 - ry0)
+            val l = sx(Mercator.x(ChmiRadar.WEST))
+            val t = sy(Mercator.y(ChmiRadar.NORTH))
+            val r = sx(Mercator.x(ChmiRadar.EAST))
+            val b = sy(Mercator.y(ChmiRadar.SOUTH))
             drawImage(
                 radar,
-                srcOffset = IntOffset(((w.left - rx0) * px).roundToInt(), ((w.top - ry0) * py).roundToInt()),
-                srcSize = IntSize((w.size * px).roundToInt(), (w.size * py).roundToInt()),
-                dstSize = IntSize(size.width.roundToInt(), size.height.roundToInt()),
-                alpha = 0.8f,
-                filterQuality = FilterQuality.None,
+                dstOffset = IntOffset(l.roundToInt(), t.roundToInt()),
+                dstSize = IntSize((r - l).roundToInt(), (b - t).roundToInt()),
+                alpha = 0.75f,
+                filterQuality = FilterQuality.Low, // vyhlazení kostiček 1 km
             )
         }
-        val c = Offset(
-            ((Mercator.x(lon) - w.left) * scale).toFloat(),
-            ((Mercator.y(lat) - w.top) * scale).toFloat(),
-        )
+        val c = Offset(sx(Mercator.x(lon)), sy(Mercator.y(lat)))
         drawCircle(Color.White, radius = 7.dp.toPx(), center = c)
         drawCircle(dot, radius = 5.dp.toPx(), center = c)
     }
@@ -221,8 +290,8 @@ private fun Legend() {
         Box(
             Modifier
                 .fillMaxWidth()
-                .height(10.dp)
-                .clip(RoundedCornerShape(5.dp))
+                .height(8.dp)
+                .clip(RoundedCornerShape(4.dp))
                 .background(
                     Brush.horizontalGradient(
                         listOf(

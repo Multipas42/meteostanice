@@ -165,6 +165,7 @@ class MainActivity : ComponentActivity() {
                                     lon = obs?.longitude ?: MainViewModel.DEFAULT_LON,
                                     loadTile = radar::tile,
                                     onLoadAnimation = { radar.loadAnimation() },
+                                    onBack = { scope.launch { pager.animateScrollToPage(0) } },
                                 )
                             }
                         }
