@@ -9,6 +9,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: pip install pillow
+      - run: python3 tools/geocode.py || true
       - run: python3 tools/radar_prep.py
       - run: npm i playwright@1.49.1 && npx playwright install --with-deps chromium
       - run: |
