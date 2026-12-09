@@ -99,7 +99,10 @@ fun MainScreen(state: ScreenState, onRefresh: () -> Unit, onOpenSettings: () -> 
                 }
                 Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Tile("UV index", state.uvIndex, state.uvLevel, Modifier.weight(1f).fillMaxHeight())
-                    Tile("Sluneční záření", state.solar, state.solarSub, Modifier.weight(1f).fillMaxHeight(), state.solarTone)
+                    Tile(
+                        "Sluneční záření", state.solar, state.solarSub, Modifier.weight(1f).fillMaxHeight(),
+                        state.solarTone, icon = state.solarIcon, smallSub = true,
+                    )
                 }
                 Spacer(Modifier.height(8.dp))
                 Text(
@@ -176,13 +179,24 @@ private fun Tile(
     sub: String?,
     modifier: Modifier = Modifier,
     tone: TileTone = TileTone.NEUTRAL,
+    icon: String = "",
+    smallSub: Boolean = false,
 ) {
     TileSurface(modifier.heightIn(min = 88.dp), tone) {
-        Column {
-            Text(label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text(value, fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
-            if (!sub.isNullOrEmpty()) {
-                Text(sub, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Box(Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(end = if (icon.isNotEmpty()) 36.dp else 0.dp)) {
+                Text(label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(value, fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
+                if (!sub.isNullOrEmpty()) {
+                    Text(
+                        sub,
+                        style = if (smallSub) MaterialTheme.typography.labelSmall else MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+            if (icon.isNotEmpty()) {
+                Text(icon, fontSize = 28.sp, modifier = Modifier.align(Alignment.TopEnd))
             }
         }
     }
@@ -273,7 +287,7 @@ private fun MainScreenPreview() {
         windTone = TileTone.GREEN, windArrowDeg = 180f,
         precipRate = "0,0 mm/h", precipTotal = "dnes 0,0 mm", rainTone = TileTone.GREEN, pressure = "1017,3 hPa",
         humidity = "92 %", dewPoint = "−3,2 °C", uvIndex = "0", uvLevel = "nízký",
-        solar = "0,0 W/m²", solarSub = "zataženo · 16 % jasna", solarTone = TileTone.GREY, isLoading = false,
+        solar = "0,0 W/m²", solarSub = "zataženo · 16 % jasna", solarIcon = "☁️", solarTone = TileTone.GREY, isLoading = false,
     )
     MeteostaniceTheme { MainScreen(sample, onRefresh = {}) }
 }

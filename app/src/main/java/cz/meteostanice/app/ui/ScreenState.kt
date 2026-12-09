@@ -48,6 +48,8 @@ data class ScreenState(
     val solar: String,
     /** Odhad oblačnosti ze záření, např. „zataženo · 16 % jasna“; prázdné když nejde určit. */
     val solarSub: String,
+    /** Ikonka oblačnosti, prázdná když nejde určit. */
+    val solarIcon: String,
     val solarTone: TileTone,
     val isLoading: Boolean,
 )
@@ -178,6 +180,7 @@ fun buildScreenState(
         uvLevel = o?.uvIndex?.let { uvLevel(it) } ?: "",
         solar = "${formatNumber(o?.solarRadiationWm2, 1)} W/m²",
         solarSub = sky?.let { e -> e.condition.label + (e.percentOfClear?.let { " · $it % jasna" } ?: "") } ?: "",
+        solarIcon = sky?.condition?.icon ?: "",
         solarTone = when (sky?.condition) {
             SkyCondition.SUNNY -> TileTone.YELLOW
             SkyCondition.PARTLY -> TileTone.BLUE

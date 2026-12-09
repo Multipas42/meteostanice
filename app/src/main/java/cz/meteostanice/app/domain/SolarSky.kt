@@ -10,11 +10,11 @@ import kotlin.math.roundToInt
 import kotlin.math.sin
 
 /** Odhad oblačnosti ze slunečního záření. */
-enum class SkyCondition(val label: String) {
-    SUNNY("slunečno"),
-    PARTLY("polojasno"),
-    OVERCAST("zataženo"),
-    NIGHT("noc / soumrak"),
+enum class SkyCondition(val label: String, val icon: String) {
+    SUNNY("slunečno", "☀️"),
+    PARTLY("polojasno", "⛅"),
+    OVERCAST("zataženo", "☁️"),
+    NIGHT("noc / soumrak", "🌙"),
 }
 
 data class SkyEstimate(
