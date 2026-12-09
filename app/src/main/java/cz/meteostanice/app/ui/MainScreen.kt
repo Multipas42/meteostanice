@@ -1,5 +1,6 @@
 package cz.meteostanice.app.ui
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.border
@@ -27,7 +28,11 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -182,14 +187,42 @@ private fun WindTile(state: ScreenState) {
                 Text(state.windSpeed, fontSize = 26.sp, fontWeight = FontWeight.SemiBold)
                 Text(state.windDetail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            state.windArrowDeg?.let { deg ->
-                Box(
-                    Modifier.size(52.dp).border(1.dp, MaterialTheme.colorScheme.outline, CircleShape),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    // šipka ↑ otočená tam, kam vítr fouká
-                    Text("↑", fontSize = 28.sp, color = MaterialTheme.colorScheme.primary, modifier = Modifier.rotate(deg))
+            state.windArrowDeg?.let { deg -> WindArrow(deg) }
+        }
+    }
+}
+
+/** Výrazná šipka ve kruhu, otočená tam, kam vítr fouká. Sever (S) je nahoře. */
+@Composable
+private fun WindArrow(deg: Float) {
+    val arrow = MaterialTheme.colorScheme.primary
+    val ring = MaterialTheme.colorScheme.outline
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Text("S", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Canvas(Modifier.size(72.dp)) {
+            val r = size.minDimension / 2
+            drawCircle(ring, radius = r - 2.dp.toPx(), style = Stroke(width = 2.dp.toPx()))
+            rotate(deg) {
+                val cx = center.x
+                val headTop = center.y - r * 0.72f
+                val headBase = center.y - r * 0.18f
+                val headHalf = r * 0.32f
+                // ocas šipky
+                drawLine(
+                    arrow,
+                    start = Offset(cx, center.y + r * 0.62f),
+                    end = Offset(cx, headBase + 1f),
+                    strokeWidth = 6.dp.toPx(),
+                    cap = StrokeCap.Round,
+                )
+                // hrot
+                val head = Path().apply {
+                    moveTo(cx, headTop)
+                    lineTo(cx + headHalf, headBase)
+                    lineTo(cx - headHalf, headBase)
+                    close()
                 }
+                drawPath(head, arrow)
             }
         }
     }
