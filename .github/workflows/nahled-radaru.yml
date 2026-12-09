@@ -1,16 +1,18 @@
 name: Náhled radaru
 on:
   push:
-    paths: ["tools/radar_preview.py", ".github/workflows/nahled-radaru.yml"]
+    paths: ["tools/**", ".github/workflows/nahled-radaru.yml"]
   workflow_dispatch:
-    inputs:
-      sirka_km:
-        description: "Šířka výřezu v km"
-        default: "17"
 jobs:
   nahled:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - run: pip install pillow
-      - run: python3 tools/radar_preview.py "${{ inputs.sirka_km || '17' }}"
+      - run: python3 tools/radar_prep.py
+      - run: npm i playwright@1.49.1 && npx playwright install --with-deps chromium
+      - run: |
+          python3 -m http.server 8000 &
+          sleep 2
+          KMS=17,25 node tools/shot.js
+          for f in tools/out/nahled-*.jpg; do echo "NAHLED $f"; python3 -c "import base64,sys;d=base64.b64encode(open(sys.argv[1],'rb').read()).decode();[print('B64 '+d[i:i+2000]) for i in range(0,len(d),2000)]" $f; done
