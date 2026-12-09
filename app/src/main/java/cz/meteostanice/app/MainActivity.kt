@@ -10,6 +10,25 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import cz.meteostanice.app.data.radar.RadarRepository
+import cz.meteostanice.app.ui.RadarScreen
+import kotlinx.coroutines.delay
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -64,6 +83,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         val settingsRepository = SettingsRepository(applicationContext.settingsStore)
+        val radar = RadarRepository(cacheDir)
         val factory = viewModelFactory {
             initializer {
                 lateinit var vm: MainViewModel
@@ -97,19 +117,65 @@ class MainActivity : ComponentActivity() {
                 } else {
                     val screen by vm.screen.collectAsState(initial = null)
                     val updateStatus by vm.updateStatus.collectAsState()
-                    screen?.let {
-                        MainScreen(
-                            it,
-                            onRefresh = { scope.launch { vm.manualRefresh() } },
-                            onOpenSettings = { showSettings = true },
-                            updateStatus = updateStatus,
-                            onUpdate = {
-                                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(UPDATE_URL)))
-                            },
-                        )
+                    val radarState by radar.state.collectAsState()
+                    // Stránky: 0 = počasí, 1 = radar (přejetím doleva).
+                    val pager = rememberPagerState(pageCount = { 2 })
+                    LaunchedEffect(pager.currentPage, lifecycleOwner) {
+                        if (pager.currentPage == 1) {
+                            lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                                while (true) {
+                                    radar.refreshIfDue()
+                                    delay(60_000)
+                                }
+                            }
+                        }
+                    }
+                    Box(Modifier.fillMaxSize()) {
+                        HorizontalPager(pager, Modifier.fillMaxSize()) { page ->
+                            if (page == 0) {
+                                screen?.let {
+                                    MainScreen(
+                                        it,
+                                        onRefresh = { scope.launch { vm.manualRefresh() } },
+                                        onOpenSettings = { showSettings = true },
+                                        updateStatus = updateStatus,
+                                        onUpdate = {
+                                            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(UPDATE_URL)))
+                                        },
+                                    )
+                                }
+                            } else {
+                                val obs = vm.observation()
+                                RadarScreen(
+                                    radarState,
+                                    lat = obs?.latitude ?: MainViewModel.DEFAULT_LAT,
+                                    lon = obs?.longitude ?: MainViewModel.DEFAULT_LON,
+                                    loadTile = radar::tile,
+                                    onLoadAnimation = { radar.loadAnimation() },
+                                )
+                            }
+                        }
+                        PageDots(pager.currentPage, Modifier.align(Alignment.BottomCenter).navigationBarsPadding())
                     }
                 }
             }
+        }
+    }
+}
+
+/** Dvě tečky dole: která stránka je vidět. */
+@Composable
+private fun PageDots(current: Int, modifier: Modifier = Modifier) {
+    Row(modifier.padding(bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        repeat(2) { i ->
+            Box(
+                Modifier
+                    .size(7.dp)
+                    .background(
+                        if (i == current) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
+                        CircleShape,
+                    ),
+            )
         }
     }
 }

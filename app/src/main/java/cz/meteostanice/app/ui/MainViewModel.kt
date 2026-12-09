@@ -102,6 +102,9 @@ class MainViewModel(
     }
 
 
+    /** Poslední načtené měření (kvůli poloze stanice pro radar). */
+    fun observation() = repository.state.value.observation
+
     private fun elapsed(since: Instant): Duration = Duration.between(since, clock())
 
     private suspend fun refreshNow() {
