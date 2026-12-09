@@ -2,7 +2,9 @@ package cz.meteostanice.app.ui
 
 import cz.meteostanice.app.data.WeatherState
 import cz.meteostanice.app.domain.DEFAULT_OFFLINE_THRESHOLD
+import cz.meteostanice.app.data.forecast.ForecastState
 import cz.meteostanice.app.domain.SkyCondition
+import cz.meteostanice.app.domain.weatherIcon
 import cz.meteostanice.app.domain.SolarSky
 import cz.meteostanice.app.domain.StationStatus
 import cz.meteostanice.app.domain.Units
@@ -52,7 +54,22 @@ data class ScreenState(
     val solarIcon: String,
     val solarTone: TileTone,
     val isLoading: Boolean,
+    /** Nejbližší hodiny předpovědi; prázdné když ještě není načtená. */
+    val forecastRows: List<ForecastRow> = emptyList(),
+    /** Stav předpovědi, když není co ukázat nebo selhala. */
+    val forecastNote: String? = null,
 )
+
+data class ForecastRow(
+    val time: String,
+    val icon: String,
+    val temperature: String,
+    val precipitation: String,
+    val wind: String,
+)
+
+/** Kolik hodin předpovědi ukázat. */
+const val FORECAST_ROWS = 4
 
 /** Barva dlaždice podle hodnoty. Konkrétní odstín volí obrazovka (světlý/tmavý režim). */
 enum class TileTone { NEUTRAL, GREEN, YELLOW, RED, PINK, BLUE, GREY }
@@ -123,6 +140,7 @@ fun buildScreenState(
     zone: ZoneId,
     offlineThreshold: Duration = DEFAULT_OFFLINE_THRESHOLD,
     nextAttemptAt: Instant? = null,
+    forecast: ForecastState? = null,
 ): ScreenState {
     val o = state.observation
     fun time(i: Instant) = TIME.format(i.atZone(zone))
@@ -157,6 +175,25 @@ fun buildScreenState(
         SolarSky.estimate(o.solarRadiationWm2, o.latitude, o.longitude, o.observedAt)
     } else null
 
+    val windShort = if (windUnit == WindUnit.KILOMETERS_PER_HOUR) windUnit else WindUnit.METERS_PER_SECOND
+    val forecastRows = forecast?.forecast?.hours.orEmpty()
+        .filter { it.time.isAfter(now) }
+        .take(FORECAST_ROWS)
+        .map { h ->
+            ForecastRow(
+                time = time(h.time),
+                icon = weatherIcon(h.weatherCode),
+                temperature = "${formatNumber(h.temperatureC, 0)} °C",
+                precipitation = "${formatNumber(h.precipitationMm, 1)} mm",
+                wind = "${formatNumber(h.windKmh?.let { windShort.fromKmh(it) }, 0)} ${windShort.label}",
+            )
+        }
+    val forecastNote = when {
+        forecastRows.isNotEmpty() -> null
+        forecast?.error != null -> "Předpověď se nepodařilo načíst. ${forecast.error}"
+        else -> "Načítám předpověď…"
+    }
+
     return ScreenState(
         stationTitle = "$stationName · $stationId",
         stationOnline = online,
@@ -188,5 +225,7 @@ fun buildScreenState(
             SkyCondition.NIGHT, null -> TileTone.NEUTRAL
         },
         isLoading = state.isLoading,
+        forecastRows = forecastRows,
+        forecastNote = forecastNote,
     )
 }

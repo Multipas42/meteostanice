@@ -3,6 +3,7 @@ package cz.meteostanice.app.ui
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import cz.meteostanice.app.data.WeatherRepository
+import cz.meteostanice.app.data.forecast.ForecastRepository
 import cz.meteostanice.app.settings.AppSettings
 import cz.meteostanice.app.settings.SettingsRepository
 import kotlinx.coroutines.coroutineScope
@@ -28,6 +29,7 @@ import java.time.ZoneId
 class MainViewModel(
     val settingsRepository: SettingsRepository,
     private val repository: WeatherRepository,
+    private val forecastRepository: ForecastRepository,
     settingsFlow: Flow<AppSettings>,
     private val clock: () -> Instant = Instant::now,
     private val zone: ZoneId = ZoneId.systemDefault(),
@@ -44,10 +46,12 @@ class MainViewModel(
         get() = lastAttempt.value
         set(v) { lastAttempt.value = v }
 
-    val screen = combine(repository.state, now, settings, lastAttempt) { state, t, s, attempt ->
+    val screen = combine(
+        repository.state, now, settings, lastAttempt, forecastRepository.state,
+    ) { state, t, s, attempt, fc ->
         buildScreenState(
             state, s.stationId, s.stationName, t, s.refreshInterval, s.windUnit, zone,
-            s.offlineThreshold, nextAttemptAt = attempt?.plus(s.refreshInterval),
+            s.offlineThreshold, nextAttemptAt = attempt?.plus(s.refreshInterval), forecast = fc,
         )
     }
 
@@ -86,6 +90,9 @@ class MainViewModel(
         lastAttemptAt = clock()
         repository.refresh()
         now.value = clock()
+        // Předpověď pro polohu stanice (ze stránky), jinak výchozí poloha IBRNO343.
+        val o = repository.state.value.observation
+        forecastRepository.refreshIfDue(o?.latitude ?: DEFAULT_LAT, o?.longitude ?: DEFAULT_LON)
     }
 
     /** Ruční obnova stažením dolů, nejvýš jednou za [MIN_MANUAL_GAP]. */
@@ -97,6 +104,8 @@ class MainViewModel(
 
 
     companion object {
+        const val DEFAULT_LAT = 49.218
+        const val DEFAULT_LON = 16.631
         val MIN_MANUAL_GAP: Duration = Duration.ofSeconds(60)
         const val CHECK_EVERY_MS = 5_000L
     }

@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -82,12 +83,7 @@ fun MainScreen(state: ScreenState, onRefresh: () -> Unit, onOpenSettings: () -> 
             ) {
                 Header(state, onOpenSettings)
                 state.loadProblem?.let { LoadProblemBanner(it, state.loadReason, state.loadNext) }
-                Text(state.temperature, fontSize = 56.sp, fontWeight = FontWeight.SemiBold)
-                Text(
-                    state.feelsLike,
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                TemperatureAndForecast(state)
                 WindTile(state)
                 // Pořadí podle Radka: srážky + záření, vlhkost + rosný bod, UV + tlak.
                 Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -113,7 +109,7 @@ fun MainScreen(state: ScreenState, onRefresh: () -> Unit, onOpenSettings: () -> 
                 }
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    "Zdroj: Weather Underground\nstažením dolů obnovíš",
+                    "Zdroj: Weather Underground\nPředpověď: model ALADIN (ČHMÚ) přes Open-Meteo, CC BY 4.0\nstažením dolů obnovíš",
                     modifier = Modifier.fillMaxWidth(),
                     textAlign = TextAlign.Center,
                     style = MaterialTheme.typography.bodySmall,
@@ -145,6 +141,52 @@ private fun Header(state: ScreenState, onOpenSettings: () -> Unit) {
                 color = if (state.stationOnline == false) MaterialTheme.colorScheme.error
                 else MaterialTheme.colorScheme.onSurfaceVariant,
             )
+        }
+    }
+}
+
+/** Třetina teplota, tučná svislá čára, dvě třetiny předpověď na nejbližší hodiny. */
+@Composable
+private fun TemperatureAndForecast(state: ScreenState) {
+    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(state.temperature, fontSize = 34.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+            Text(
+                state.feelsLike,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Box(
+            Modifier
+                .padding(horizontal = 10.dp)
+                .width(3.dp)
+                .fillMaxHeight()
+                .background(MaterialTheme.colorScheme.onSurface),
+        )
+        Column(Modifier.weight(2f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(
+                "Předpověď",
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            if (state.forecastRows.isEmpty()) {
+                Text(
+                    state.forecastNote ?: "",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            state.forecastRows.forEach { r ->
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    val small = MaterialTheme.typography.bodyMedium
+                    Text(r.time, style = small, modifier = Modifier.weight(1.1f))
+                    Text(r.icon, style = small, modifier = Modifier.weight(0.8f))
+                    Text(r.temperature, style = small, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1.1f))
+                    Text(r.precipitation, style = small, modifier = Modifier.weight(1.3f))
+                    Text(r.wind, style = small, modifier = Modifier.weight(1.2f))
+                }
+            }
         }
     }
 }
@@ -291,6 +333,10 @@ private fun MainScreenPreview() {
         loadReason = "Telefon není připojený k internetu.",
         loadNext = "Další pokus v 7:06. Zobrazuju poslední načtené hodnoty.",
         temperature = "−2,3 °C", feelsLike = "pocitově −2,3 °C",
+        forecastRows = listOf(
+            ForecastRow("12:00", "☁️", "−1 °C", "0,0 mm", "2 m/s"),
+            ForecastRow("13:00", "🌨️", "−1 °C", "0,4 mm", "3 m/s"),
+        ),
         windSpeed = "0,0 m/s | 0,0 km/h", windDetail = "nárazy 0,0 m/s | 0,0 km/h · směr S (0°)",
         windTone = TileTone.GREEN, windArrowDeg = 180f,
         precipRate = "0,0 mm/h", precipTotal = "dnes 0,0 mm", rainTone = TileTone.GREEN, pressure = "1017,3 hPa",

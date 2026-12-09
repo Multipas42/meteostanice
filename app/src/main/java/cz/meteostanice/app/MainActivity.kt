@@ -24,6 +24,8 @@ import cz.meteostanice.app.data.FakeWeatherSource
 import cz.meteostanice.app.data.WeatherRepository
 import cz.meteostanice.app.data.WeatherSource
 import cz.meteostanice.app.data.page.PublicPageSource
+import cz.meteostanice.app.data.forecast.ForecastRepository
+import cz.meteostanice.app.data.forecast.OpenMeteoForecastSource
 import cz.meteostanice.app.domain.WindUnit
 import cz.meteostanice.app.settings.SettingsRepository
 import cz.meteostanice.app.settings.SourceType
@@ -59,7 +61,10 @@ class MainActivity : ComponentActivity() {
                     sourceProvider = { sourceFor(vm.settings.value.source) },
                     stationIdProvider = { vm.settings.value.stationId },
                 )
-                vm = MainViewModel(settingsRepository, repo, settingsRepository.settings)
+                vm = MainViewModel(
+                    settingsRepository, repo, ForecastRepository(OpenMeteoForecastSource()),
+                    settingsRepository.settings,
+                )
                 vm
             }
         }

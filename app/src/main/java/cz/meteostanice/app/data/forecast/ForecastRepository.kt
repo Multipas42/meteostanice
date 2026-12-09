@@ -1,0 +1,45 @@
+package cz.meteostanice.app.data.forecast
+
+import cz.meteostanice.app.data.describeFailure
+import cz.meteostanice.app.domain.Forecast
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import java.time.Duration
+import java.time.Instant
+
+data class ForecastState(
+    val forecast: Forecast? = null,
+    val fetchedAt: Instant? = null,
+    val error: String? = null,
+)
+
+/** Drží předpověď; obnovuje ji nejvýš jednou za [REFRESH] (model se počítá každých 6 h). */
+class ForecastRepository(
+    private val source: ForecastSource,
+    private val clock: () -> Instant = Instant::now,
+) {
+    private val _state = MutableStateFlow(ForecastState())
+    val state: StateFlow<ForecastState> = _state.asStateFlow()
+    private var lastAttempt: Instant? = null
+
+    suspend fun refreshIfDue(latitude: Double, longitude: Double) {
+        val last = lastAttempt
+        if (last != null && Duration.between(last, clock()) < REFRESH) return
+        lastAttempt = clock()
+        try {
+            val f = source.fetch(latitude, longitude)
+            _state.value = ForecastState(f, clock(), null)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            _state.update { it.copy(error = describeFailure(e, "")) }
+        }
+    }
+
+    companion object {
+        val REFRESH: Duration = Duration.ofMinutes(30)
+    }
+}
