@@ -37,10 +37,10 @@ class ScreenStateTest {
         assertEquals("10,0 m/s", s.windSpeed)
         assertEquals("nárazy 15,0 m/s · směr Z (270°)", s.windDetail)
         assertEquals(90f, s.windArrowDeg)
-        assertEquals("1017 hPa", s.pressure)
+        assertEquals("1017,3 hPa", s.pressure)
         assertEquals("dnes 1,2 mm", s.precipTotal)
         assertEquals("střední", s.uvLevel)
-        assertEquals("120 W/m²", s.solar)
+        assertEquals("120,4 W/m²", s.solar)
     }
 
     @Test fun kmh() {

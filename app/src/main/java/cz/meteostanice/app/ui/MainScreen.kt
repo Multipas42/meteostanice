@@ -184,9 +184,9 @@ private fun MainScreenPreview() {
         loadProblem = "Data se nepodařilo načíst od 7:01 (Stránka nedostupná)",
         temperature = "−2,3 °C", feelsLike = "pocitově −2,3 °C",
         windSpeed = "0,0 m/s", windDetail = "nárazy 0,0 m/s · směr S (0°)", windArrowDeg = 180f,
-        precipRate = "0,0 mm/h", precipTotal = "dnes 0,0 mm", pressure = "1017 hPa",
+        precipRate = "0,0 mm/h", precipTotal = "dnes 0,0 mm", pressure = "1017,3 hPa",
         humidity = "92 %", dewPoint = "−3,2 °C", uvIndex = "0", uvLevel = "nízký",
-        solar = "0 W/m²", isLoading = false,
+        solar = "0,0 W/m²", isLoading = false,
     )
     MeteostaniceTheme { MainScreen(sample, onRefresh = {}) }
 }

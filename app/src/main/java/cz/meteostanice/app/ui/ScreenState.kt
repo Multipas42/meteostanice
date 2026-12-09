@@ -114,12 +114,12 @@ fun buildScreenState(
         windArrowDeg = dir?.let { ((it + 180.0) % 360.0).toFloat() },
         precipRate = "${formatNumber(o?.precipRateMmPerHour, 1)} mm/h",
         precipTotal = "dnes ${formatNumber(o?.precipTotalMm, 1)} mm",
-        pressure = "${formatNumber(o?.pressureHpa, 0)} hPa",
+        pressure = "${formatNumber(o?.pressureHpa, 1)} hPa",
         humidity = "${formatNumber(o?.humidityPercent, 0)} %",
         dewPoint = "${formatNumber(o?.dewPointC, 1)} °C",
         uvIndex = formatNumber(o?.uvIndex, 0),
         uvLevel = o?.uvIndex?.let { uvLevel(it) } ?: "",
-        solar = "${formatNumber(o?.solarRadiationWm2, 0)} W/m²",
+        solar = "${formatNumber(o?.solarRadiationWm2, 1)} W/m²",
         isLoading = state.isLoading,
     )
 }
