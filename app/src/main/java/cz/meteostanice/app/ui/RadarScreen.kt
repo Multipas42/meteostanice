@@ -1,9 +1,8 @@
 package cz.meteostanice.app.ui
 
-import androidx.compose.foundation.Canvas
+import android.graphics.Bitmap
+import android.graphics.Color as AColor
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,101 +19,85 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableDoubleStateOf
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.FilterQuality
-import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import cz.meteostanice.app.data.radar.ChmiRadar
-import cz.meteostanice.app.data.radar.Mercator
 import cz.meteostanice.app.data.radar.RadarFrame
 import cz.meteostanice.app.data.radar.RadarState
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
+import org.maplibre.android.MapLibre
+import org.maplibre.android.camera.CameraPosition
+import org.maplibre.android.camera.CameraUpdateFactory
+import org.maplibre.android.geometry.LatLng
+import org.maplibre.android.geometry.LatLngQuad
+import org.maplibre.android.maps.MapLibreMap
+import org.maplibre.android.maps.MapView
+import org.maplibre.android.maps.Style
+import org.maplibre.android.style.layers.CircleLayer
+import org.maplibre.android.style.layers.Property
+import org.maplibre.android.style.layers.PropertyFactory
+import org.maplibre.android.style.layers.RasterLayer
+import org.maplibre.android.style.layers.SymbolLayer
+import org.maplibre.android.style.sources.GeoJsonSource
+import org.maplibre.android.style.sources.ImageSource
+import org.maplibre.geojson.Point
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
-import kotlin.math.floor
+import kotlin.math.cos
 import kotlin.math.ln
-import kotlin.math.roundToInt
-
-/** Výchozí šířka výřezu a meze přiblížení (km). */
-private const val DEFAULT_KM = 17.0
-private const val MIN_KM = 4.0
-private const val MAX_KM = 200.0
-private val clock = DateTimeFormatter.ofPattern("H:mm")
-
-/** Klíč dlaždice OSM. */
-private data class TileKey(val z: Int, val x: Int, val y: Int)
 
 /**
- * Druhá stránka: radar ČHMÚ kolem stanice.
- * Dva prsty = zoom, jeden = posun, klepnutí = animace, dvojklep = výchozí výřez.
+ * Výchozí výřez podle Radkova screenshotu: ~20 km na šířku, střed mezi domovem (stanice)
+ * a prací v Tuřanech, takže je vidět Ivanovice – Soběšice – Šlapanice – Židlochovice.
+ */
+private const val DEFAULT_KM = 20.0
+private const val VIEW_LAT = 49.175
+private const val VIEW_LON = 16.645
+private const val RADAR_OPACITY = 0.55f
+
+/** Mapový styl bez klíče (OpenFreeMap, data © OpenStreetMap). */
+private const val STYLE_URL = "https://tiles.openfreemap.org/styles/positron"
+
+/** Vrstvy, které skryjeme: ulice, budovy, železnice, drobnosti (přání Radka – stačí obce a čtvrti). */
+private val HIDE_LAYER_PARTS = listOf(
+    "minor", "path", "service", "building", "highway_name_other", "aeroway", "tunnel",
+    "railway", "poi", "housenumber", "park_outline", "highway-name-minor", "highway-name-path",
+)
+private val clock = DateTimeFormatter.ofPattern("H:mm")
+
+/** Zoom mapy (dlaždice 512 dp), aby se do [widthDp] vešlo [km] kilometrů. */
+private fun zoomFor(km: Double, lat: Double, widthDp: Float): Double =
+    ln(40075016.0 * cos(Math.toRadians(lat)) * widthDp / (512.0 * km * 1000.0)) / ln(2.0)
+
+/**
+ * Druhá stránka: radar ČHMÚ na mapě. Gesta řeší mapa (dva prsty zoom, jeden posun),
+ * klepnutí spustí / zastaví animaci, „Výchozí“ vrátí původní výřez.
  */
 @Composable
 fun RadarScreen(
     state: RadarState,
     lat: Double,
     lon: Double,
-    loadTile: suspend (z: Int, x: Int, y: Int) -> android.graphics.Bitmap?,
     onLoadAnimation: suspend () -> Unit,
     onBack: () -> Unit = {},
 ) {
-    // Výřez v jednotkách Mercatoru: střed a šířka.
-    val defaultWidth = remember(lat) { Mercator.kmToUnits(DEFAULT_KM, lat) }
-    val minWidth = remember(lat) { Mercator.kmToUnits(MIN_KM, lat) }
-    val maxWidth = remember(lat) { Mercator.kmToUnits(MAX_KM, lat) }
-    var cx by remember(lon) { mutableDoubleStateOf(Mercator.x(lon)) }
-    var cy by remember(lat) { mutableDoubleStateOf(Mercator.y(lat)) }
-    var width by remember(lat) { mutableDoubleStateOf(defaultWidth) }
-    var px by remember { mutableStateOf(IntSize.Zero) }
-
-    // Podrobnost mapy: dlaždice 512 px zobrazená spíš větší (méně detailů, větší popisky);
-    // nejvýš úroveň 12, ať se nikdy neukazují jednotlivé ulice (přání Radka).
-    val zoom = if (px.width == 0) 11 else
-        floor(ln(px.width / (width * 512.0)) / ln(2.0)).toInt().coerceIn(6, 12)
-    val tiles = remember { mutableStateMapOf<TileKey, ImageBitmap>() }
-    val loading = remember { mutableStateMapOf<TileKey, Boolean>() }
-    val scope = rememberCoroutineScope()
-    if (px.width > 0) {
-        val h = width * px.height / px.width
-        val n = 1 shl zoom
-        val x0 = floor((cx - width / 2) * n).toInt()
-        val x1 = floor((cx + width / 2) * n).toInt()
-        val y0 = floor((cy - h / 2) * n).toInt()
-        val y1 = floor((cy + h / 2) * n).toInt()
-        LaunchedEffect(zoom, x0, x1, y0, y1) {
-            if (tiles.size > 300) tiles.keys.filter { it.z != zoom }.forEach { tiles.remove(it) }
-            for (ty in y0..y1) for (tx in x0..x1) {
-                val k = TileKey(zoom, tx, ty)
-                if (k in tiles || loading[k] == true) continue
-                loading[k] = true
-                scope.launch {
-                    loadTile(k.z, k.x, k.y)?.let { tiles[k] = it.asImageBitmap() }
-                    loading.remove(k)
-                }
-            }
-        }
-    }
-
     var playing by remember { mutableStateOf(false) }
     var index by remember { mutableIntStateOf(-1) }
     val frames = state.frames
@@ -135,7 +118,7 @@ fun RadarScreen(
         }
     }
     val frame: RadarFrame? = frames.getOrNull(index) ?: frames.getOrNull(state.latestIndex)
-    val radarImage = remember(frame) { frame?.bitmap?.asImageBitmap() }
+    var resetCamera by remember { mutableIntStateOf(0) }
 
     Surface(Modifier.fillMaxSize()) {
         Column(
@@ -156,38 +139,15 @@ fun RadarScreen(
                         else MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
+                TextButton(onClick = { resetCamera++ }) { Text("Výchozí") }
             }
             Box(
                 Modifier
                     .fillMaxWidth()
                     .weight(1f)
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(Color(0xFFE8E8E8))
-                    .onSizeChanged { px = it }
-                    .pointerInput(lat, lon) {
-                        detectTapGestures(
-                            onTap = { playing = !playing },
-                            onDoubleTap = {
-                                cx = Mercator.x(lon); cy = Mercator.y(lat); width = defaultWidth
-                            },
-                        )
-                    }
-                    .pointerInput(lat, lon) {
-                        detectTransformGestures { centroid, pan, gestureZoom, _ ->
-                            if (size.width == 0) return@detectTransformGestures
-                            val unitsPerPx = width / size.width
-                            // bod pod prsty zůstane na místě
-                            val fx = cx + (centroid.x - size.width / 2f) * unitsPerPx
-                            val fy = cy + (centroid.y - size.height / 2f) * unitsPerPx
-                            val newWidth = (width / gestureZoom).coerceIn(minWidth, maxWidth)
-                            val k = newWidth / width
-                            cx = fx - (fx - cx) * k - pan.x * newWidth / size.width
-                            cy = fy - (fy - cy) * k - pan.y * newWidth / size.width
-                            width = newWidth
-                        }
-                    },
+                    .clip(RoundedCornerShape(16.dp)),
             ) {
-                RadarMap(cx, cy, width, tiles, radarImage, lat, lon)
+                RadarMap(frame?.bitmap, lat, lon, resetCamera) { playing = !playing }
                 if (state.isLoading) {
                     CircularProgressIndicator(Modifier.align(Alignment.Center))
                 } else if (!playing && frames.isNotEmpty()) {
@@ -197,28 +157,18 @@ fun RadarScreen(
                         color = Color.White,
                         modifier = Modifier
                             .align(Alignment.BottomCenter)
-                            .padding(8.dp)
+                            .padding(bottom = 28.dp)
                             .background(Color(0x99000000), RoundedCornerShape(8.dp))
                             .padding(horizontal = 10.dp, vertical = 4.dp),
                     )
                 }
-                Text(
-                    "${(width / Mercator.kmToUnits(1.0, lat)).roundToInt()} km",
-                    fontSize = 11.sp,
-                    color = Color(0xFF333333),
-                    modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .padding(8.dp)
-                        .background(Color(0xCCFFFFFF), RoundedCornerShape(6.dp))
-                        .padding(horizontal = 6.dp, vertical = 2.dp),
-                )
             }
             state.error?.let {
                 Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
             }
             Legend()
             Text(
-                "Radar: ČHMÚ · Mapa: © OpenStreetMap, © CARTO · dvojklep = výchozí výřez",
+                "Radar: ČHMÚ · Mapa: OpenFreeMap © OpenMapTiles, data © OpenStreetMap",
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(bottom = 16.dp),
@@ -233,54 +183,111 @@ private fun frameLabel(f: RadarFrame?): String {
     return if (f.leadMinutes > 0) "předpověď +${f.leadMinutes} min (v $t)" else "naměřeno v $t"
 }
 
+/** Mapa MapLibre s vrstvou radaru a tečkou stanice. */
 @Composable
 private fun RadarMap(
-    cx: Double,
-    cy: Double,
-    width: Double,
-    tiles: Map<TileKey, ImageBitmap>,
-    radar: ImageBitmap?,
+    radar: Bitmap?,
     lat: Double,
     lon: Double,
+    resetCamera: Int,
+    onTap: () -> Unit,
 ) {
-    val dot = MaterialTheme.colorScheme.error
-    Canvas(Modifier.fillMaxSize()) {
-        val scale = size.width / width // px na jednotku Mercatoru
-        val left = cx - width / 2
-        val top = cy - (size.height / scale) / 2
-        fun sx(x: Double) = ((x - left) * scale).toFloat()
-        fun sy(y: Double) = ((y - top) * scale).toFloat()
-        val right = left + width
-        val bottom = top + size.height / scale
-        // hrubší dlaždice první, podrobnější přes ně
-        tiles.entries.sortedBy { it.key.z }.forEach { (k, img) ->
-            val n = (1 shl k.z).toDouble()
-            val tx0 = k.x / n
-            val ty0 = k.y / n
-            if (tx0 > right || tx0 + 1 / n < left || ty0 > bottom || ty0 + 1 / n < top) return@forEach
-            val l = sx(tx0).roundToInt()
-            val t = sy(ty0).roundToInt()
-            val r = sx(tx0 + 1 / n).roundToInt()
-            val b = sy(ty0 + 1 / n).roundToInt()
-            drawImage(img, dstOffset = IntOffset(l, t), dstSize = IntSize(r - l, b - t), filterQuality = FilterQuality.Low)
-        }
-                if (radar != null) {
-            val l = sx(Mercator.x(ChmiRadar.WEST))
-            val t = sy(Mercator.y(ChmiRadar.NORTH))
-            val r = sx(Mercator.x(ChmiRadar.EAST))
-            val b = sy(Mercator.y(ChmiRadar.SOUTH))
-            drawImage(
-                radar,
-                dstOffset = IntOffset(l.roundToInt(), t.roundToInt()),
-                dstSize = IntSize((r - l).roundToInt(), (b - t).roundToInt()),
-                alpha = 0.55f,
-                filterQuality = FilterQuality.Low, // vyhlazení kostiček 1 km
-            )
-        }
-        val c = Offset(sx(Mercator.x(lon)), sy(Mercator.y(lat)))
-        drawCircle(Color.White, radius = 7.dp.toPx(), center = c)
-        drawCircle(dot, radius = 5.dp.toPx(), center = c)
+    val context = LocalContext.current
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val holder = remember { MapHolder() }
+    val mapView = remember {
+        MapLibre.getInstance(context)
+        MapView(context).also { it.onCreate(null) }
     }
+    DisposableEffect(lifecycle) {
+        val observer = LifecycleEventObserver { _, e ->
+            when (e) {
+                Lifecycle.Event.ON_START -> mapView.onStart()
+                Lifecycle.Event.ON_RESUME -> mapView.onResume()
+                Lifecycle.Event.ON_PAUSE -> mapView.onPause()
+                Lifecycle.Event.ON_STOP -> mapView.onStop()
+                else -> {}
+            }
+        }
+        lifecycle.addObserver(observer)
+        onDispose {
+            lifecycle.removeObserver(observer)
+            mapView.onPause()
+            mapView.onStop()
+            mapView.onDestroy()
+        }
+    }
+    LaunchedEffect(mapView) {
+        mapView.getMapAsync { map ->
+            holder.map = map
+            map.uiSettings.isRotateGesturesEnabled = false
+            map.uiSettings.isTiltGesturesEnabled = false
+            map.uiSettings.isCompassEnabled = false
+            map.uiSettings.isLogoEnabled = false
+            map.addOnMapClickListener { onTap(); true }
+            moveToDefault(map, mapView, animate = false)
+            map.setStyle(Style.Builder().fromUri(STYLE_URL)) { style ->
+                style.layers.forEach { layer ->
+                    if (HIDE_LAYER_PARTS.any { layer.id.contains(it) }) {
+                        layer.setProperties(PropertyFactory.visibility(Property.NONE))
+                    }
+                }
+                val firstSymbol = style.layers.firstOrNull { it is SymbolLayer }?.id
+                val quad = LatLngQuad(
+                    LatLng(ChmiRadar.NORTH, ChmiRadar.WEST),
+                    LatLng(ChmiRadar.NORTH, ChmiRadar.EAST),
+                    LatLng(ChmiRadar.SOUTH, ChmiRadar.EAST),
+                    LatLng(ChmiRadar.SOUTH, ChmiRadar.WEST),
+                )
+                val empty = Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888)
+                style.addSource(ImageSource("radar", quad, holder.pending ?: empty))
+                val layer = RasterLayer("radar", "radar").withProperties(
+                    PropertyFactory.rasterOpacity(RADAR_OPACITY),
+                    PropertyFactory.rasterResampling(Property.RASTER_RESAMPLING_LINEAR),
+                    PropertyFactory.rasterFadeDuration(0f),
+                )
+                if (firstSymbol != null) style.addLayerBelow(layer, firstSymbol) else style.addLayer(layer)
+                style.addSource(GeoJsonSource("stanice", Point.fromLngLat(lon, lat)))
+                style.addLayer(
+                    CircleLayer("stanice", "stanice").withProperties(
+                        PropertyFactory.circleRadius(6f),
+                        PropertyFactory.circleColor(AColor.rgb(186, 26, 26)),
+                        PropertyFactory.circleStrokeColor(AColor.WHITE),
+                        PropertyFactory.circleStrokeWidth(2.5f),
+                    ),
+                )
+                holder.style = style
+            }
+        }
+    }
+    // nový snímek radaru (i během animace) jen vymění obrázek ve zdroji
+    LaunchedEffect(radar, holder.style) {
+        val bmp = radar ?: return@LaunchedEffect
+        holder.pending = bmp
+        (holder.style?.getSource("radar") as? ImageSource)?.setImage(bmp)
+    }
+    LaunchedEffect(resetCamera) {
+        if (resetCamera > 0) holder.map?.let { moveToDefault(it, mapView, animate = true) }
+    }
+    AndroidView(factory = { mapView }, modifier = Modifier.fillMaxSize())
+}
+
+private fun moveToDefault(map: MapLibreMap, view: MapView, animate: Boolean) {
+    val dm = view.resources.displayMetrics
+    val widthDp = (if (view.width > 0) view.width else dm.widthPixels) / dm.density
+    val pos = CameraPosition.Builder()
+        .target(LatLng(VIEW_LAT, VIEW_LON))
+        .zoom(zoomFor(DEFAULT_KM, VIEW_LAT, widthDp))
+        .build()
+    if (animate) map.animateCamera(CameraUpdateFactory.newCameraPosition(pos), 400)
+    else map.cameraPosition = pos
+}
+
+/** Drží mapu a styl mezi rekompozicemi; [style] je stav, aby se po načtení stylu dosadil radar. */
+private class MapHolder {
+    var map: MapLibreMap? = null
+    var style: Style? by mutableStateOf(null)
+    var pending: Bitmap? = null
 }
 
 /** Přibližná barevná stupnice radaru (modrá = slabé, červená/fialová = přívalové). */

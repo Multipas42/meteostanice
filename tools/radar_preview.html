@@ -5,11 +5,11 @@
 <script src="radar_style.js"></script>
 <script>
 const P = new URLSearchParams(location.search);
-const LAT = 49.218, LON = 16.631, KM = +(P.get('km') || 17), OP = +(P.get('op') || 0.55);
+const LAT = 49.218, LON = 16.631, VLAT = 49.175, VLON = 16.645, KM = +(P.get('km') || 20), OP = +(P.get('op') || 0.55);
 const w = document.getElementById('m').clientWidth;
-const zoom = Math.log2(40075016 * Math.cos(LAT * Math.PI / 180) * w / (512 * KM * 1000));
+const zoom = Math.log2(40075016 * Math.cos(VLAT * Math.PI / 180) * w / (512 * KM * 1000));
 const map = new maplibregl.Map({container: 'm', style: 'https://tiles.openfreemap.org/styles/positron',
-  center: [LON, LAT], zoom, attributionControl: false});
+  center: [VLON, VLAT], zoom, attributionControl: false});
 map.on('load', () => {
   simplifyStyle(map);
   map.addSource('radar', {type: 'image', url: 'out/radar.png',

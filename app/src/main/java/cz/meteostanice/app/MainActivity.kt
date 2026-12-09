@@ -144,7 +144,8 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                     Box(Modifier.fillMaxSize()) {
-                        HorizontalPager(pager, Modifier.fillMaxSize()) { page ->
+                        // Na radaru gesta patří mapě; zpět tlačítkem „‹ Počasí“.
+                        HorizontalPager(pager, Modifier.fillMaxSize(), userScrollEnabled = pager.currentPage == 0) { page ->
                             if (page == 0) {
                                 screen?.let {
                                     MainScreen(
@@ -163,7 +164,6 @@ class MainActivity : ComponentActivity() {
                                     radarState,
                                     lat = obs?.latitude ?: MainViewModel.DEFAULT_LAT,
                                     lon = obs?.longitude ?: MainViewModel.DEFAULT_LON,
-                                    loadTile = radar::tile,
                                     onLoadAnimation = { radar.loadAnimation() },
                                     onBack = { scope.launch { pager.animateScrollToPage(0) } },
                                 )

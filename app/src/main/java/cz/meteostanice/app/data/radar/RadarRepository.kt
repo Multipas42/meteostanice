@@ -111,15 +111,6 @@ class RadarRepository(
         }.getOrDefault(emptyList())
     }
 
-    /**
-     * Dlaždice podkladové mapy: CARTO Voyager (data © přispěvatelé OpenStreetMap, styl © CARTO),
-     * ve 2× rozlišení (512 px). Jednodušší než standardní OSM – obce, čtvrti, hlavní silnice.
-     * HTTP cache drží staženou dlaždici, takže se běžně stahuje jen jednou.
-     */
-    suspend fun tile(z: Int, x: Int, y: Int): Bitmap? =
-        download("https://basemaps.cartocdn.com/rastertiles/voyager/$z/$x/$y@2x.png")
-            ?.let { BitmapFactory.decodeByteArray(it, 0, it.size) }
-
     private suspend fun download(url: String): ByteArray? = withContext(Dispatchers.IO) {
         runCatching {
             client.newCall(Request.Builder().url(url).build()).execute().use { r ->

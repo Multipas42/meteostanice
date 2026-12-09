@@ -14,5 +14,5 @@ jobs:
       - run: |
           python3 -m http.server 8000 &
           sleep 2
-          KMS=17,25 node tools/shot.js
+          KMS=20 node tools/shot.js
           for f in tools/out/nahled-*.jpg; do echo "NAHLED $f"; python3 -c "import base64,sys;d=base64.b64encode(open(sys.argv[1],'rb').read()).decode();[print('B64 '+d[i:i+2000]) for i in range(0,len(d),2000)]" $f; done

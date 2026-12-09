@@ -18,6 +18,8 @@ android {
         versionName = "0.2.$run"
         val sha = System.getenv("GITHUB_SHA")?.take(7) ?: "lokální"
         buildConfigField("String", "GIT_SHA", "\"$sha\"")
+        // Jen 64bit ARM (Samsung A56) – mapa MapLibre má velké nativní knihovny.
+        ndk { abiFilters += "arm64-v8a" }
     }
 
     signingConfigs {
@@ -67,6 +69,7 @@ dependencies {
     implementation("androidx.datastore:datastore-preferences:1.1.1")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     implementation("androidx.work:work-runtime-ktx:2.10.0")
+    implementation("org.maplibre.gl:android-sdk:11.8.0")
 
     testImplementation("junit:junit:4.13.2")
     // skutečná implementace org.json pro testy mimo Android
