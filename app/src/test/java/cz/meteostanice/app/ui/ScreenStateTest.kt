@@ -38,7 +38,7 @@ class ScreenStateTest {
         assertEquals("−2,3 °C", s.temperature)
         assertEquals(true, s.freezing)
         assertEquals("10,0 m/s", s.windSpeed)
-        assertEquals("nárazy 15,0 m/s · směr Z (270°)", s.windDetail)
+        assertEquals("nárazy 15,0 m/s\nsměr Z (270°)", s.windDetail)
         assertEquals(90f, s.windArrowDeg)
         assertEquals("1017,3 hPa", s.pressure)
         assertEquals("dnes 1,2 mm", s.precipTotal)
@@ -55,8 +55,8 @@ class ScreenStateTest {
     @Test fun both() {
         val now = measured.plusSeconds(60)
         val s = build(WeatherState(obs, fetchedAt = now), now, WindUnit.BOTH)
-        assertEquals("10,0 m/s | 36,0 km/h", s.windSpeed)
-        assertEquals("nárazy 15,0 m/s | 54,0 km/h · směr Z (270°)", s.windDetail)
+        assertEquals("10,0 m/s\n36,0 km/h", s.windSpeed)
+        assertEquals("nárazy 15,0 m/s · 54,0 km/h\nsměr Z (270°)", s.windDetail)
     }
 
     @Test fun windTones() {

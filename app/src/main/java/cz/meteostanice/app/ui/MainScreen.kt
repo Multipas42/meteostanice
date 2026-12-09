@@ -61,6 +61,9 @@ import cz.meteostanice.app.domain.BikeRing
 
 private val OnlineGreen = Color(0xFF2E9E44)
 
+/** „ W/m²“ s nezlomitelnou mezerou a spojovači kolem lomítka. */
+private const val NO_BREAK_WM2 = "\u00A0W\u2060/\u2060m²"
+
 /** Jemné odstíny dlaždic; v tmavém režimu tmavší varianty, aby šel číst text. */
 @Composable
 private fun toneColor(tone: TileTone): Color {
@@ -110,7 +113,10 @@ fun MainScreen(
                     Tile(
                         "Sluneční záření",
                         if (hasSky) state.solarCondition else state.solar,
-                        if (hasSky) listOf(state.solarPercent, state.solar).filter { it.isNotEmpty() }.joinToString(" · ") else null,
+                        if (hasSky) {
+                            listOf(state.solarPercent, state.solar).filter { it.isNotEmpty() }.joinToString(" · ")
+                                .replace(" W/m²", NO_BREAK_WM2) // jednotka se nerozdělí na dva řádky
+                        } else null,
                         Modifier.weight(1f).fillMaxHeight(),
                         state.solarTone, icon = state.solarIcon, smallSub = true,
                         valueSize = if (hasSky) 20 else 22,

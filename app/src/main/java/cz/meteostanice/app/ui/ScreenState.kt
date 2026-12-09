@@ -107,9 +107,9 @@ fun rainTone(rateMmPerHour: Double?): TileTone = when {
 /** Oddělovač m/s a km/h; obrazovka ho kreslí tučně a černě. */
 const val UNIT_SEPARATOR = " | "
 
-/** Rychlost větru textem podle zvolené jednotky; u „obojí“ m/s, oddělovač a km/h. */
-fun formatWind(kmh: Double?, unit: WindUnit): String = when (unit) {
-    WindUnit.BOTH -> "${formatNumber(kmh?.let { Units.kmhToMs(it) }, 1)} m/s$UNIT_SEPARATOR${formatNumber(kmh, 1)} km/h"
+/** Rychlost větru textem podle zvolené jednotky; u „obojí“ m/s, [separator] a km/h. */
+fun formatWind(kmh: Double?, unit: WindUnit, separator: String = UNIT_SEPARATOR): String = when (unit) {
+    WindUnit.BOTH -> "${formatNumber(kmh?.let { Units.kmhToMs(it) }, 1)} m/s$separator${formatNumber(kmh, 1)} km/h"
     else -> "${formatNumber(kmh?.let { unit.fromKmh(it) }, 1)} ${unit.label}"
 }
 
@@ -213,8 +213,9 @@ fun buildScreenState(
         loadNext = loadNext,
         temperature = "${formatNumber(o?.temperatureC, 1)} °C",
         feelsLike = "pocitově ${formatNumber(o?.feelsLikeC, 1)} °C",
-        windSpeed = formatWind(o?.windSpeedKmh, windUnit),
-        windDetail = "nárazy ${formatWind(o?.windGustKmh, windUnit)} · směr $dirText",
+        // u „obojí“ každá jednotka na vlastním řádku (přání Radka)
+        windSpeed = formatWind(o?.windSpeedKmh, windUnit, separator = "\n"),
+        windDetail = "nárazy ${formatWind(o?.windGustKmh, windUnit, separator = " · ")}\nsměr $dirText",
         windTone = windTone(o?.windSpeedKmh),
         windArrowDeg = dir?.let { ((it + 180.0) % 360.0).toFloat() },
         precipRate = "${formatNumber(o?.precipRateMmPerHour, 1)} mm/h",
