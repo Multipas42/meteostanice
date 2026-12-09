@@ -30,6 +30,8 @@ class StationPageParserTest {
         assertEquals(1016.59, o.pressureHpa!!, eps)
         assertEquals(0.0, o.uvIndex!!, eps)
         assertEquals(51.7, o.solarRadiationWm2!!, eps)
+        assertEquals(49.2178, o.latitude!!, 0.001)
+        assertEquals(16.6309, o.longitude!!, 0.001)
     }
 
     /** Uměle sestavená stránka ve stejném tvaru, ale imperiální (data-unit="e"). */

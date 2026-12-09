@@ -2,6 +2,8 @@ package cz.meteostanice.app.ui
 
 import cz.meteostanice.app.data.WeatherState
 import cz.meteostanice.app.domain.DEFAULT_OFFLINE_THRESHOLD
+import cz.meteostanice.app.domain.SkyCondition
+import cz.meteostanice.app.domain.SolarSky
 import cz.meteostanice.app.domain.StationStatus
 import cz.meteostanice.app.domain.Units
 import cz.meteostanice.app.domain.WindUnit
@@ -44,11 +46,14 @@ data class ScreenState(
     val uvIndex: String,
     val uvLevel: String,
     val solar: String,
+    /** Odhad oblačnosti ze záření, např. „zataženo · 16 % jasna“; prázdné když nejde určit. */
+    val solarSub: String,
+    val solarTone: TileTone,
     val isLoading: Boolean,
 )
 
 /** Barva dlaždice podle hodnoty. Konkrétní odstín volí obrazovka (světlý/tmavý režim). */
-enum class TileTone { NEUTRAL, GREEN, YELLOW, RED, PINK }
+enum class TileTone { NEUTRAL, GREEN, YELLOW, RED, PINK, BLUE, GREY }
 
 /** Hranice větru pro podbarvení, v m/s (průměrná rychlost). */
 const val WIND_YELLOW_FROM_MS = 5.0
@@ -146,6 +151,10 @@ fun buildScreenState(
     val dir = o?.windDirectionDeg
     val dirText = dir?.let { "${compassDirection(it)} (${formatNumber(it, 0)}°)" } ?: DASH
 
+    val sky = if (o?.solarRadiationWm2 != null && o.latitude != null && o.longitude != null) {
+        SolarSky.estimate(o.solarRadiationWm2, o.latitude, o.longitude, o.observedAt)
+    } else null
+
     return ScreenState(
         stationTitle = "$stationName · $stationId",
         stationOnline = online,
@@ -168,6 +177,13 @@ fun buildScreenState(
         uvIndex = formatNumber(o?.uvIndex, 0),
         uvLevel = o?.uvIndex?.let { uvLevel(it) } ?: "",
         solar = "${formatNumber(o?.solarRadiationWm2, 1)} W/m²",
+        solarSub = sky?.let { e -> e.condition.label + (e.percentOfClear?.let { " · $it % jasna" } ?: "") } ?: "",
+        solarTone = when (sky?.condition) {
+            SkyCondition.SUNNY -> TileTone.YELLOW
+            SkyCondition.PARTLY -> TileTone.BLUE
+            SkyCondition.OVERCAST -> TileTone.GREY
+            SkyCondition.NIGHT, null -> TileTone.NEUTRAL
+        },
         isLoading = state.isLoading,
     )
 }

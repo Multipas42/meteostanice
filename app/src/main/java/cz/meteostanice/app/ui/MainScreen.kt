@@ -59,6 +59,8 @@ private fun toneColor(tone: TileTone): Color {
         TileTone.YELLOW -> if (dark) Color(0xFF433A14) else Color(0xFFFFF3C4)
         TileTone.RED -> if (dark) Color(0xFF4A1E1C) else Color(0xFFFADBD8)
         TileTone.PINK -> if (dark) Color(0xFF45202F) else Color(0xFFFBE0EA)
+        TileTone.BLUE -> if (dark) Color(0xFF1C2F45) else Color(0xFFDCEBFA)
+        TileTone.GREY -> if (dark) Color(0xFF44474C) else Color(0xFFD5D7DB)
     }
 }
 
@@ -97,7 +99,7 @@ fun MainScreen(state: ScreenState, onRefresh: () -> Unit, onOpenSettings: () -> 
                 }
                 Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Tile("UV index", state.uvIndex, state.uvLevel, Modifier.weight(1f).fillMaxHeight())
-                    Tile("Sluneční záření", state.solar, null, Modifier.weight(1f).fillMaxHeight())
+                    Tile("Sluneční záření", state.solar, state.solarSub, Modifier.weight(1f).fillMaxHeight(), state.solarTone)
                 }
                 Spacer(Modifier.height(8.dp))
                 Text(
@@ -271,7 +273,7 @@ private fun MainScreenPreview() {
         windTone = TileTone.GREEN, windArrowDeg = 180f,
         precipRate = "0,0 mm/h", precipTotal = "dnes 0,0 mm", rainTone = TileTone.GREEN, pressure = "1017,3 hPa",
         humidity = "92 %", dewPoint = "−3,2 °C", uvIndex = "0", uvLevel = "nízký",
-        solar = "0,0 W/m²", isLoading = false,
+        solar = "0,0 W/m²", solarSub = "zataženo · 16 % jasna", solarTone = TileTone.GREY, isLoading = false,
     )
     MeteostaniceTheme { MainScreen(sample, onRefresh = {}) }
 }

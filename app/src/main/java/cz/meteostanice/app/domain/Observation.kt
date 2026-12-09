@@ -37,4 +37,7 @@ data class Observation(
     val uvIndex: Double?,
     /** Sluneční záření, W/m² */
     val solarRadiationWm2: Double?,
+    /** Poloha stanice (pro odhad oblačnosti); null když ji zdroj nezná. */
+    val latitude: Double? = null,
+    val longitude: Double? = null,
 )

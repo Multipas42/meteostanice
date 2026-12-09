@@ -34,6 +34,7 @@ class StationPageParser {
         val pressure = tag(html, "pressure-widget-view")
         val uv = tag(html, "uv-widget-view")
         val solar = tag(html, "solar-radiation-widget-view")
+        val map = tag(html, "wundermap-view")
 
         val unit = temp["data-unit"] ?: "e"
         if (unit !in setOf("e", "m", "h")) {
@@ -65,6 +66,8 @@ class StationPageParser {
             pressureHpa = hpa(pressure?.num("data-pressure")),
             uvIndex = uv?.num("data-uv"),
             solarRadiationWm2 = solar?.num("data-solar-radiation"),
+            latitude = map?.num("data-latitude"),
+            longitude = map?.num("data-longitude"),
         )
     }
 

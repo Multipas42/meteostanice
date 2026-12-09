@@ -26,5 +26,7 @@ class FakeWeatherSource(
         pressureHpa = 1017.3,
         uvIndex = 0.0,
         solarRadiationWm2 = 0.0,
+        latitude = 49.218,
+        longitude = 16.631,
     )
 }
