@@ -33,6 +33,8 @@ class MainViewModel(
     private val forecastRepository: ForecastRepository,
     settingsFlow: Flow<AppSettings>,
     private val checkLatest: (suspend () -> UpdateStatus)? = null,
+    /** Uložení úspěšně staženého měření do historie (sběr dat). */
+    private val record: (cz.meteostanice.app.domain.Observation) -> Unit = {},
     private val clock: () -> Instant = Instant::now,
     private val zone: ZoneId = ZoneId.systemDefault(),
 ) : ViewModel() {
@@ -111,6 +113,9 @@ class MainViewModel(
         lastAttemptAt = clock()
         repository.refresh()
         now.value = clock()
+        if (settings.value.source != cz.meteostanice.app.settings.SourceType.DEMO) {
+            repository.state.value.observation?.let { runCatching { record(it) } }
+        }
         // Předpověď pro polohu stanice (ze stránky), jinak výchozí poloha IBRNO343.
         val o = repository.state.value.observation
         forecastRepository.refreshIfDue(o?.latitude ?: DEFAULT_LAT, o?.longitude ?: DEFAULT_LON)

@@ -55,7 +55,13 @@ interface SettingsActions {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SettingsScreen(settings: AppSettings, actions: SettingsActions, onBack: () -> Unit) {
+fun SettingsScreen(
+    settings: AppSettings,
+    actions: SettingsActions,
+    historyInfo: String = "",
+    onExportHistory: () -> Unit = {},
+    onBack: () -> Unit,
+) {
     Scaffold(
         topBar = {
             TopAppBar(
@@ -168,6 +174,14 @@ fun SettingsScreen(settings: AppSettings, actions: SettingsActions, onBack: () -
                     enabled = changed && id.isNotBlank() && name.isNotBlank(),
                 ) { Text("Uložit stanici") }
                 Hint("Po změně ID se data stáhnou znovu.")
+            }
+            Section("Historie měření") {
+                Text(historyInfo, style = MaterialTheme.typography.bodyMedium)
+                Hint(
+                    "Aplikace ukládá každé stažené měření a na pozadí stahuje jednou za 15 minut. " +
+                        "Aby ji Samsung neuspával, nastav v Nastavení telefonu → Aplikace → Meteostanice → Baterie „Neomezeno“.",
+                )
+                androidx.compose.material3.OutlinedButton(onClick = onExportHistory) { Text("Exportovat CSV") }
             }
         }
     }

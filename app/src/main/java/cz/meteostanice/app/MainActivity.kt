@@ -27,6 +27,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import cz.meteostanice.app.data.radar.RadarRepository
+import cz.meteostanice.app.data.history.CollectWorker
+import cz.meteostanice.app.data.history.HistoryOrigin
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import cz.meteostanice.app.ui.RadarScreen
 import kotlinx.coroutines.delay
 import androidx.compose.runtime.LaunchedEffect
@@ -36,7 +41,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.datastore.preferences.preferencesDataStore
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
@@ -46,7 +50,6 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import cz.meteostanice.app.data.FakeWeatherSource
 import cz.meteostanice.app.data.WeatherRepository
 import cz.meteostanice.app.data.WeatherSource
-import cz.meteostanice.app.data.page.PublicPageSource
 import cz.meteostanice.app.data.forecast.ForecastRepository
 import cz.meteostanice.app.data.forecast.OpenMeteoForecastSource
 import cz.meteostanice.app.domain.WindUnit
@@ -66,9 +69,6 @@ private const val UPDATE_URL =
 
 private val updateChecker = GitHubUpdateChecker()
 
-private val Context.settingsStore by preferencesDataStore(name = "settings")
-
-private val publicPageSource by lazy { PublicPageSource() }
 
 /** Jediné místo, kde se podle nastavení vybírá zdroj dat. */
 private fun sourceFor(type: SourceType): WeatherSource = when (type) {
@@ -84,6 +84,8 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         val settingsRepository = SettingsRepository(applicationContext.settingsStore)
         val radar = RadarRepository(cacheDir)
+        val history = historyStore()
+        CollectWorker.schedule(applicationContext)
         val factory = viewModelFactory {
             initializer {
                 lateinit var vm: MainViewModel
@@ -94,6 +96,9 @@ class MainActivity : ComponentActivity() {
                 vm = MainViewModel(
                     settingsRepository, repo, ForecastRepository(OpenMeteoForecastSource()),
                     settingsRepository.settings,
+                    record = { o ->
+                        lifecycleScope.launch(Dispatchers.IO) { history.append(o, HistoryOrigin.APP) }
+                    },
                     checkLatest = {
                         compareVersions(updateChecker.latest(), BuildConfig.VERSION_CODE, BuildConfig.GIT_SHA)
                     },
@@ -113,7 +118,15 @@ class MainActivity : ComponentActivity() {
                 if (showSettings) {
                     BackHandler { showSettings = false }
                     val settings by vm.settings.collectAsState()
-                    SettingsScreen(settings, actionsFor(vm.settingsRepository, scope)) { showSettings = false }
+                    var historyInfo by remember { mutableStateOf("") }
+                    LaunchedEffect(Unit) {
+                        historyInfo = withContext(Dispatchers.IO) { describeHistory(history.summary()) }
+                    }
+                    SettingsScreen(
+                        settings, actionsFor(vm.settingsRepository, scope),
+                        historyInfo = historyInfo,
+                        onExportHistory = { exportHistory(history.file) },
+                    ) { showSettings = false }
                 } else {
                     val screen by vm.screen.collectAsState(initial = null)
                     val updateStatus by vm.updateStatus.collectAsState()
@@ -163,6 +176,15 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+/** Text do nastavení: kolik měření je uloženo a od kdy. */
+private fun describeHistory(summary: Pair<Int, java.time.Instant?>): String {
+    val (count, first) = summary
+    if (count == 0 || first == null) return "Zatím nic uloženo. Sbírá se každých 15 minut."
+    val since = java.time.format.DateTimeFormatter.ofPattern("d. M. yyyy H:mm")
+        .format(first.atZone(java.time.ZoneId.systemDefault()))
+    return "Uloženo $count měření od $since."
+}
+
 /** Dvě tečky dole: která stránka je vidět. */
 @Composable
 private fun PageDots(current: Int, modifier: Modifier = Modifier) {
@@ -178,6 +200,19 @@ private fun PageDots(current: Int, modifier: Modifier = Modifier) {
             )
         }
     }
+}
+
+/** Nabídne soubor historie ke sdílení (e-mail, Disk, …). */
+private fun ComponentActivity.exportHistory(file: java.io.File) {
+    if (!file.exists()) return
+    val uri = androidx.core.content.FileProvider.getUriForFile(this, "$packageName.soubory", file)
+    val send = Intent(Intent.ACTION_SEND).apply {
+        type = "text/csv"
+        putExtra(Intent.EXTRA_STREAM, uri)
+        putExtra(Intent.EXTRA_SUBJECT, "Meteostanice – historie měření")
+        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    }
+    startActivity(Intent.createChooser(send, "Exportovat historii"))
 }
 
 private fun actionsFor(repo: SettingsRepository, scope: CoroutineScope) = object : SettingsActions {
