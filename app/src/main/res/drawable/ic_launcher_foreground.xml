@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Popředí ikony: zelené kolečko, modrá kapka, bílá vločka (v bezpečné zóně 66 dp). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <path android:fillColor="#2E9E44" android:pathData="M54,54 m-30,0 a30,30 0 1,0 60,0 a30,30 0 1,0 -60,0"/>
+    <path android:fillColor="#1E6FD9" android:pathData="M54.00,30.00 C54.00,30.00 37.50,49.50 37.50,60.00 A16.50,16.50 0 0 0 70.50,60.00 C70.50,49.50 54.00,30.00 54.00,30.00 Z"/>
+    <path android:strokeColor="#FFFFFF" android:strokeWidth="2.40" android:strokeLineCap="round"
+        android:pathData="M54.00,49.50 L54.00,70.50 M51.00,52.12 L54.00,55.12 M54.00,55.12 L57.00,52.12 M51.00,67.88 L54.00,64.88 M54.00,64.88 L57.00,67.88 M63.09,54.75 L44.91,65.25 M59.32,53.46 L58.22,57.56 M58.22,57.56 L62.32,58.66 M45.68,61.34 L49.78,62.44 M49.78,62.44 L48.68,66.54 M63.09,65.25 L44.91,54.75 M62.32,61.34 L58.22,62.44 M58.22,62.44 L59.32,66.54 M48.68,53.46 L49.78,57.56 M49.78,57.56 L45.68,58.66"/>
+</vector>
