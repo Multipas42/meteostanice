@@ -126,6 +126,7 @@ class MainActivity : ComponentActivity() {
                         settings, actionsFor(vm.settingsRepository, scope),
                         historyInfo = historyInfo,
                         onExportHistory = { exportHistory(history.file) },
+                        onShareApp = { shareApp() },
                     ) { showSettings = false }
                 } else {
                     val screen by vm.screen.collectAsState(initial = null)
@@ -214,6 +215,18 @@ private fun ComponentActivity.exportHistory(file: java.io.File) {
         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     }
     startActivity(Intent.createChooser(send, "Exportovat historii"))
+}
+
+/** Systémová nabídka sdílení s odkazem na nejnovější APK. */
+private fun ComponentActivity.shareApp() {
+    val text = "Meteostanice Slezak Hill (IBRNO343) – aplikace pro Android:\n$UPDATE_URL\n\n" +
+        "Po stažení otevři soubor a povol instalaci z neznámých zdrojů."
+    val send = Intent(Intent.ACTION_SEND).apply {
+        type = "text/plain"
+        putExtra(Intent.EXTRA_SUBJECT, "Aplikace Meteostanice")
+        putExtra(Intent.EXTRA_TEXT, text)
+    }
+    startActivity(Intent.createChooser(send, "Sdílet aplikaci"))
 }
 
 private fun actionsFor(repo: SettingsRepository, scope: CoroutineScope) = object : SettingsActions {

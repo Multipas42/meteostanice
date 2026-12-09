@@ -60,6 +60,7 @@ fun SettingsScreen(
     actions: SettingsActions,
     historyInfo: String = "",
     onExportHistory: () -> Unit = {},
+    onShareApp: () -> Unit = {},
     onBack: () -> Unit,
 ) {
     Scaffold(
@@ -182,6 +183,17 @@ fun SettingsScreen(
                         "Aby ji Samsung neuspával, nastav v Nastavení telefonu → Aplikace → Meteostanice → Baterie „Neomezeno“.",
                 )
                 androidx.compose.material3.OutlinedButton(onClick = onExportHistory) { Text("Exportovat CSV") }
+            }
+            Section("Aplikace") {
+                Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                    Text(
+                        "Verze ${cz.meteostanice.app.BuildConfig.VERSION_NAME}",
+                        style = MaterialTheme.typography.bodyMedium,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Button(onClick = onShareApp) { Text("Sdílet aplikaci") }
+                }
+                Hint("Pošle odkaz na stažení nejnovější verze (WhatsApp, SMS, e-mail…).")
             }
         }
     }
