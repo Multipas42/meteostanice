@@ -57,8 +57,8 @@ import kotlin.math.ln
 import kotlin.math.roundToInt
 
 /** Výchozí šířka výřezu a meze přiblížení (km). */
-private const val DEFAULT_KM = 18.0
-private const val MIN_KM = 5.0
+private const val DEFAULT_KM = 5.0
+private const val MIN_KM = 2.0
 private const val MAX_KM = 200.0
 private val clock = DateTimeFormatter.ofPattern("H:mm")
 
@@ -263,7 +263,7 @@ private fun RadarMap(
             val b = sy(ty0 + 1 / n).roundToInt()
             drawImage(img, dstOffset = IntOffset(l, t), dstSize = IntSize(r - l, b - t), filterQuality = FilterQuality.Low)
         }
-        drawRect(Color.White.copy(alpha = 0.2f))
+        drawRect(Color.White.copy(alpha = 0.1f))
         if (radar != null) {
             val l = sx(Mercator.x(ChmiRadar.WEST))
             val t = sy(Mercator.y(ChmiRadar.NORTH))
@@ -273,7 +273,7 @@ private fun RadarMap(
                 radar,
                 dstOffset = IntOffset(l.roundToInt(), t.roundToInt()),
                 dstSize = IntSize((r - l).roundToInt(), (b - t).roundToInt()),
-                alpha = 0.75f,
+                alpha = 0.45f,
                 filterQuality = FilterQuality.Low, // vyhlazení kostiček 1 km
             )
         }
