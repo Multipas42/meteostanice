@@ -89,16 +89,9 @@ fun MainScreen(state: ScreenState, onRefresh: () -> Unit, onOpenSettings: () -> 
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 WindTile(state)
+                // Pořadí podle Radka: srážky + záření, vlhkost + rosný bod, UV + tlak.
                 Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Tile("Srážky", state.precipRate, state.precipTotal, Modifier.weight(1f).fillMaxHeight(), state.rainTone)
-                    Tile("Tlak", state.pressure, null, Modifier.weight(1f).fillMaxHeight())
-                }
-                Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Tile("Vlhkost", state.humidity, null, Modifier.weight(1f).fillMaxHeight())
-                    Tile("Rosný bod", state.dewPoint, null, Modifier.weight(1f).fillMaxHeight())
-                }
-                Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Tile("UV index", state.uvIndex, state.uvLevel, Modifier.weight(1f).fillMaxHeight())
                     // Odhad oblačnosti je hlavní údaj, W/m² pod ním; bez odhadu jen W/m².
                     val hasSky = state.solarSub.isNotEmpty()
                     Tile(
@@ -109,6 +102,14 @@ fun MainScreen(state: ScreenState, onRefresh: () -> Unit, onOpenSettings: () -> 
                         state.solarTone, icon = state.solarIcon, smallSub = true,
                         valueSize = if (hasSky) 18 else 22,
                     )
+                }
+                Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Tile("Vlhkost", state.humidity, null, Modifier.weight(1f).fillMaxHeight())
+                    Tile("Rosný bod", state.dewPoint, null, Modifier.weight(1f).fillMaxHeight())
+                }
+                Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Tile("UV index", state.uvIndex, state.uvLevel, Modifier.weight(1f).fillMaxHeight())
+                    Tile("Tlak", state.pressure, null, Modifier.weight(1f).fillMaxHeight())
                 }
                 Spacer(Modifier.height(8.dp))
                 Text(
