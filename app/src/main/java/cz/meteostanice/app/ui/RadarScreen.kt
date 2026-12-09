@@ -39,6 +39,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import cz.meteostanice.app.data.radar.ChmiRadar
+import cz.meteostanice.app.domain.Commute
 import cz.meteostanice.app.data.radar.RadarFrame
 import cz.meteostanice.app.data.radar.RadarState
 import kotlinx.coroutines.delay
@@ -64,12 +65,12 @@ import kotlin.math.cos
 import kotlin.math.ln
 
 /**
- * Výchozí výřez podle Radkova screenshotu: ~20 km na šířku, střed mezi domovem (stanice)
- * a prací v Tuřanech, takže je vidět Ivanovice – Soběšice – Šlapanice – Židlochovice.
+ * Výchozí výřez podle Radkova screenshotu (9. 12. 21:05): ~7,5 km na šířku,
+ * od Lesné po Holásky, Zábrdovice – Vinohrady. Vidět je domov (stanice) i práce.
  */
-private const val DEFAULT_KM = 20.0
-private const val VIEW_LAT = 49.175
-private const val VIEW_LON = 16.645
+private const val DEFAULT_KM = 7.5
+private const val VIEW_LAT = 49.186
+private const val VIEW_LON = 16.638
 private const val RADAR_OPACITY = 0.55f
 
 /** Mapový styl bez klíče (OpenFreeMap, data © OpenStreetMap). */
@@ -247,7 +248,20 @@ private fun RadarMap(
                     PropertyFactory.rasterFadeDuration(0f),
                 )
                 if (firstSymbol != null) style.addLayerBelow(layer, firstSymbol) else style.addLayer(layer)
-                style.addSource(GeoJsonSource("stanice", Point.fromLngLat(lon, lat)))
+                style.addSource(
+                    GeoJsonSource(
+                        "stanice",
+                        org.maplibre.geojson.FeatureCollection.fromFeatures(
+                            listOf(
+                                org.maplibre.geojson.Feature.fromGeometry(Point.fromLngLat(lon, lat)),
+                                // práce Jahodová 60 (Nominatim/OSM, č. p. 494/60)
+                                org.maplibre.geojson.Feature.fromGeometry(
+                                    Point.fromLngLat(Commute.WORK_LON, Commute.WORK_LAT),
+                                ),
+                            ),
+                        ),
+                    ),
+                )
                 style.addLayer(
                     CircleLayer("stanice", "stanice").withProperties(
                         PropertyFactory.circleRadius(6f),

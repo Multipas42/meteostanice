@@ -2,6 +2,7 @@ package cz.meteostanice.app.ui
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -101,7 +102,7 @@ fun MainScreen(
                     .padding(horizontal = 16.dp, vertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Header(state, onOpenSettings)
+                Header(state, onOpenSettings, updateStatus, onUpdate)
                 state.loadProblem?.let { LoadProblemBanner(it, state.loadReason, state.loadNext) }
                 TemperatureAndForecast(state)
                 WindTile(state)
@@ -138,7 +139,12 @@ fun MainScreen(
 }
 
 @Composable
-private fun Header(state: ScreenState, onOpenSettings: () -> Unit) {
+private fun Header(
+    state: ScreenState,
+    onOpenSettings: () -> Unit,
+    updateStatus: UpdateStatus = UpdateStatus.Unknown,
+    onUpdate: () -> Unit = {},
+) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(state.stationTitle, style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
@@ -159,11 +165,25 @@ private fun Header(state: ScreenState, onOpenSettings: () -> Unit) {
                 else MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        Text(
-            "Stažením obrazovky dolů obnovíš data",
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        if (updateStatus is UpdateStatus.Available) {
+            // Stejně červeně jako tlačítko Aktualizovat dole (přání Radka); klepnutím stáhne.
+            Text(
+                "Je dostupná nová verze" + (updateStatus.version?.let { " $it" } ?: "") + " – klepni a aktualizuj",
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onError,
+                modifier = Modifier
+                    .background(MaterialTheme.colorScheme.error, RoundedCornerShape(6.dp))
+                    .clickable(onClick = onUpdate)
+                    .padding(horizontal = 8.dp, vertical = 3.dp),
+            )
+        } else {
+            Text(
+                "Stažením obrazovky dolů obnovíš data",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
     }
 }
 
