@@ -57,8 +57,8 @@ import kotlin.math.ln
 import kotlin.math.roundToInt
 
 /** Výchozí šířka výřezu a meze přiblížení (km). */
-private const val DEFAULT_KM = 40.0
-private const val MIN_KM = 10.0
+private const val DEFAULT_KM = 18.0
+private const val MIN_KM = 5.0
 private const val MAX_KM = 200.0
 private val clock = DateTimeFormatter.ofPattern("H:mm")
 
