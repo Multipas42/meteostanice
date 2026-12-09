@@ -249,7 +249,16 @@ private fun TemperatureAndForecast(state: ScreenState) {
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
         ) {
-            Text(state.temperature, fontSize = 30.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+            Text(
+                state.temperature,
+                fontSize = 30.sp,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                // Pod nulou tmavě modře (přání Radka), v tmavém režimu světlejší modrá.
+                color = if (state.freezing) {
+                    if (isSystemInDarkTheme()) Color(0xFF8AB4F8) else Color(0xFF0D3B8C)
+                } else Color.Unspecified,
+            )
             Text(
                 state.feelsLike,
                 style = MaterialTheme.typography.bodySmall,

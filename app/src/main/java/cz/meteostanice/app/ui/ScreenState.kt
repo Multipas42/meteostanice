@@ -66,6 +66,8 @@ data class ScreenState(
     val forecastNote: String? = null,
     /** Ukazatel pro kolo pod teplotou; null bez dat. */
     val bike: BikeIndicator? = null,
+    /** Pod nulou (po zaokrouhlení na desetiny) – teplota se píše tmavě modře. */
+    val freezing: Boolean = false,
 )
 
 data class ForecastRow(
@@ -238,5 +240,6 @@ fun buildScreenState(
         forecastRows = forecastRows,
         forecastNote = forecastNote,
         bike = o?.let { bikeIndicator(it.temperatureC, it.precipRateMmPerHour) },
+        freezing = o?.temperatureC?.let { it < -0.05 } == true,
     )
 }

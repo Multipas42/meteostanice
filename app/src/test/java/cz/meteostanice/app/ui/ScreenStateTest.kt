@@ -36,6 +36,7 @@ class ScreenStateTest {
         assertNull(s.loadReason)
         assertNull(s.loadNext)
         assertEquals("−2,3 °C", s.temperature)
+        assertEquals(true, s.freezing)
         assertEquals("10,0 m/s", s.windSpeed)
         assertEquals("nárazy 15,0 m/s · směr Z (270°)", s.windDetail)
         assertEquals(90f, s.windArrowDeg)
