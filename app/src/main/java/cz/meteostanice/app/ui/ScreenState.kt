@@ -3,7 +3,9 @@ package cz.meteostanice.app.ui
 import cz.meteostanice.app.data.WeatherState
 import cz.meteostanice.app.domain.DEFAULT_OFFLINE_THRESHOLD
 import cz.meteostanice.app.data.forecast.ForecastState
+import cz.meteostanice.app.domain.BikeIndicator
 import cz.meteostanice.app.domain.SkyCondition
+import cz.meteostanice.app.domain.bikeIndicator
 import cz.meteostanice.app.domain.weatherIcon
 import cz.meteostanice.app.domain.SolarSky
 import cz.meteostanice.app.domain.StationStatus
@@ -58,6 +60,8 @@ data class ScreenState(
     val forecastRows: List<ForecastRow> = emptyList(),
     /** Stav předpovědi, když není co ukázat nebo selhala. */
     val forecastNote: String? = null,
+    /** Ukazatel pro kolo pod teplotou; null bez dat. */
+    val bike: BikeIndicator? = null,
 )
 
 data class ForecastRow(
@@ -227,5 +231,6 @@ fun buildScreenState(
         isLoading = state.isLoading,
         forecastRows = forecastRows,
         forecastNote = forecastNote,
+        bike = o?.let { bikeIndicator(it.temperatureC, it.precipRateMmPerHour) },
     )
 }

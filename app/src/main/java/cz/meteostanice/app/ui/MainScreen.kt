@@ -47,6 +47,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import cz.meteostanice.app.domain.BikeColor
+import cz.meteostanice.app.domain.BikeIndicator
+import cz.meteostanice.app.domain.BikeRing
 
 private val OnlineGreen = Color(0xFF2E9E44)
 
@@ -145,25 +148,10 @@ private fun Header(state: ScreenState, onOpenSettings: () -> Unit) {
     }
 }
 
-/** Třetina teplota, tučná svislá čára, dvě třetiny předpověď na nejbližší hodiny. */
+/** Vlevo předpověď na nejbližší hodiny (2/3), tučná svislá čára, vpravo teplota a kolo (1/3). */
 @Composable
 private fun TemperatureAndForecast(state: ScreenState) {
     Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f)) {
-            Text(state.temperature, fontSize = 34.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
-            Text(
-                state.feelsLike,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        Box(
-            Modifier
-                .padding(horizontal = 10.dp)
-                .width(3.dp)
-                .fillMaxHeight()
-                .background(MaterialTheme.colorScheme.onSurface),
-        )
         Column(Modifier.weight(2f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(
                 "Předpověď",
@@ -186,6 +174,87 @@ private fun TemperatureAndForecast(state: ScreenState) {
                     Text(r.precipitation, style = small, modifier = Modifier.weight(1.3f))
                     Text(r.wind, style = small, modifier = Modifier.weight(1.2f))
                 }
+            }
+        }
+        Box(
+            Modifier
+                .padding(horizontal = 10.dp)
+                .width(3.dp)
+                .fillMaxHeight()
+                .background(MaterialTheme.colorScheme.onSurface),
+        )
+        Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(state.temperature, fontSize = 30.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+            Text(
+                state.feelsLike,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+            )
+            state.bike?.let {
+                Spacer(Modifier.height(6.dp))
+                BikeBadge(it)
+            }
+        }
+    }
+}
+
+private val BikeBlue = Color(0xFF1E88E5)
+private val BikeYellow = Color(0xFFF2B705)
+private val BikeGreen = Color(0xFF2E9E44)
+private val BikeOrange = Color(0xFFF57C00)
+private val BikeRed = Color(0xFFD32F2F)
+
+/** Kolo nakreslené čarami, barva podle teploty, kroužek podle srážek, vykřičník při sněžení. */
+@Composable
+private fun BikeBadge(b: BikeIndicator) {
+    val bikeColor = when (b.color) {
+        BikeColor.BLUE -> BikeBlue
+        BikeColor.YELLOW -> BikeYellow
+        BikeColor.GREEN -> BikeGreen
+        BikeColor.ORANGE -> BikeOrange
+        BikeColor.RED -> BikeRed
+        BikeColor.UNKNOWN -> MaterialTheme.colorScheme.outline
+    }
+    val ringColor = when (b.ring) {
+        BikeRing.GREY -> MaterialTheme.colorScheme.outline
+        BikeRing.BLUE -> BikeBlue
+        BikeRing.RED -> BikeRed
+    }
+    Box {
+        Canvas(Modifier.size(64.dp)) {
+            val w = size.width
+            val stroke = Stroke(width = 2.5.dp.toPx(), cap = StrokeCap.Round)
+            drawCircle(ringColor, radius = w / 2 - 2.dp.toPx(), style = Stroke(width = 3.dp.toPx()))
+            // kola
+            val r = w * 0.15f
+            val rear = Offset(w * 0.30f, w * 0.60f)
+            val front = Offset(w * 0.70f, w * 0.60f)
+            drawCircle(bikeColor, radius = r, center = rear, style = stroke)
+            drawCircle(bikeColor, radius = r, center = front, style = stroke)
+            // rám: zadní kolo – šlapky – sedlo – řídítka – přední kolo
+            val pedal = Offset(w * 0.48f, w * 0.60f)
+            val seat = Offset(w * 0.42f, w * 0.38f)
+            val bar = Offset(w * 0.64f, w * 0.36f)
+            val frame = Path().apply {
+                moveTo(rear.x, rear.y); lineTo(pedal.x, pedal.y); lineTo(bar.x, bar.y + w * 0.04f)
+                lineTo(seat.x, seat.y); lineTo(pedal.x, pedal.y)
+                moveTo(rear.x, rear.y); lineTo(seat.x, seat.y)
+                moveTo(front.x, front.y); lineTo(bar.x, bar.y)
+            }
+            drawPath(frame, bikeColor, style = stroke)
+            drawLine(bikeColor, Offset(seat.x - w * 0.06f, seat.y), Offset(seat.x + w * 0.04f, seat.y), 3.dp.toPx(), StrokeCap.Round)
+            drawLine(bikeColor, Offset(bar.x, bar.y), Offset(bar.x + w * 0.06f, bar.y - w * 0.02f), 3.dp.toPx(), StrokeCap.Round)
+        }
+        if (b.warning) {
+            Box(
+                Modifier
+                    .align(Alignment.TopEnd)
+                    .size(20.dp)
+                    .background(BikeRed, CircleShape),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text("!", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
             }
         }
     }
@@ -337,6 +406,7 @@ private fun MainScreenPreview() {
             ForecastRow("12:00", "☁️", "−1 °C", "0,0 mm", "2 m/s"),
             ForecastRow("13:00", "🌨️", "−1 °C", "0,4 mm", "3 m/s"),
         ),
+        bike = BikeIndicator(BikeColor.BLUE, BikeRing.RED, true),
         windSpeed = "0,0 m/s | 0,0 km/h", windDetail = "nárazy 0,0 m/s | 0,0 km/h · směr S (0°)",
         windTone = TileTone.GREEN, windArrowDeg = 180f,
         precipRate = "0,0 mm/h", precipTotal = "dnes 0,0 mm", rainTone = TileTone.GREEN, pressure = "1017,3 hPa",
