@@ -431,26 +431,23 @@ private fun withBoldSeparator(text: String): AnnotatedString {
 }
 
 /**
- * Výrazná šipka ve kruhu, otočená tam, kam vítr fouká. Sever (S) je nahoře.
- * Na kružnici jsou značky směru cesty: 💼 do práce, 🏠 domů.
- * Šipka mířící ke značce = cestou tím směrem vítr v zádech.
+ * Výrazná šipka ve kruhu, otočená tam, kam vítr fouká.
+ * Kružnice je natočená podle cesty (přání Radka): 🏠 nahoře, 💼 dole, sever (S) mírně vpravo.
+ * Šipka nahoru = cestou domů vítr v zádech, dolů = v zádech cestou do práce.
  */
 @Composable
 private fun WindArrow(deg: Float) {
     val arrow = MaterialTheme.colorScheme.primary
     val ring = MaterialTheme.colorScheme.outline
     val markRadius = 46.dp
+    // natočení: směr domů míří nahoru
+    val turn = -Commute.TO_HOME_DEG
     Box(Modifier.size(112.dp), contentAlignment = Alignment.Center) {
-        Text(
-            "S",
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.offset(y = -markRadius),
-        )
+        CompassMark("S", 0f + turn, markRadius, label = true)
         Canvas(Modifier.size(72.dp)) {
             val r = size.minDimension / 2
             drawCircle(ring, radius = r - 2.dp.toPx(), style = Stroke(width = 2.dp.toPx()))
-            rotate(deg) {
+            rotate(deg + turn) {
                 val cx = center.x
                 val headTop = center.y - r * 0.72f
                 val headBase = center.y - r * 0.18f
@@ -473,18 +470,20 @@ private fun WindArrow(deg: Float) {
                 drawPath(head, arrow)
             }
         }
-        CompassMark("💼", Commute.TO_WORK_DEG, markRadius)
-        CompassMark("🏠", Commute.TO_HOME_DEG, markRadius)
+        CompassMark("💼", Commute.TO_WORK_DEG + turn, markRadius)
+        CompassMark("🏠", Commute.TO_HOME_DEG + turn, markRadius)
     }
 }
 
 /** Značka na kružnici v daném azimutu (0° nahoře, po směru hodinek). */
 @Composable
-private fun CompassMark(icon: String, bearingDeg: Float, radius: androidx.compose.ui.unit.Dp) {
+private fun CompassMark(icon: String, bearingDeg: Float, radius: androidx.compose.ui.unit.Dp, label: Boolean = false) {
     val a = Math.toRadians(bearingDeg.toDouble())
     Text(
         icon,
-        fontSize = 18.sp,
+        fontSize = if (label) 12.sp else 18.sp,
+        fontWeight = if (label) FontWeight.Bold else null,
+        color = if (label) MaterialTheme.colorScheme.onSurfaceVariant else Color.Unspecified,
         modifier = Modifier.offset(
             x = radius * kotlin.math.sin(a).toFloat(),
             y = -radius * kotlin.math.cos(a).toFloat(),
