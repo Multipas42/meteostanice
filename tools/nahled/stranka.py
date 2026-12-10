@@ -5,9 +5,15 @@ sha = os.environ.get("GITHUB_SHA", "")[:7]
 log = subprocess.run(["git", "log", "-15", "--pretty=%cd|%s", "--date=format:%d. %m. %H:%M"],
                      capture_output=True, text=True).stdout.strip().splitlines()
 zmeny = "".join(f"<li><span>{html.escape(l.split('|',1)[0])}</span> {html.escape(l.split('|',1)[1])}</li>" for l in log)
-snimky = [("domov", "Domov"), ("prace", "Práce"), ("luha", "Luha"), ("okrou", "Okrou"), ("nastaveni", "Nastavení")]
-figs = "".join(f'<figure><img src="{f}.png" alt="{t}" loading="lazy"><figcaption>{t}</figcaption></figure>'
-               for f, t in snimky if os.path.exists(f"site/{f}.png"))
+# (soubor, popisek, ID stanice na WU – odkaz se otevře v nové záložce)
+snimky = [("domov", "Domov", "IBRNO343"), ("prace", "Práce", "IBRNO816"), ("luha", "Luha", "IPOZLO9"),
+          ("okrou", "Okrou", "IJIHLA59"), ("nastaveni", "Nastavení", None)]
+def popisek(t, sid):
+    if not sid: return t
+    return (f'{t}<br><a href="https://www.wunderground.com/dashboard/pws/{sid}" target="_blank" '
+            f'rel="noopener">{sid} ↗</a>')
+figs = "".join(f'<figure><img src="{f}.png" alt="{t}" loading="lazy"><figcaption>{popisek(t, sid)}</figcaption></figure>'
+               for f, t, sid in snimky if os.path.exists(f"site/{f}.png"))
 radar = '<img class="velky" src="radar.png" alt="Radar">' if os.path.exists("site/radar.png") else "<p>Snímek radaru chybí.</p>"
 ted = dt.datetime.now(dt.timezone(dt.timedelta(hours=1))).strftime("%d. %m. %Y %H:%M")
 def stranka(soubor, aktivni, obsah):
@@ -22,7 +28,7 @@ nav{{margin-top:14px;display:flex;gap:4px}}a.tab{{padding:10px 18px;text-decorat
 main{{padding:16px}}.grid{{display:flex;gap:16px;overflow-x:auto;padding-bottom:8px}}
 figure{{margin:0;flex:0 0 auto}}img{{width:260px;border-radius:18px;border:1px solid #ccc;background:#fff}}
 img.velky{{width:min(100%,540px);display:block;margin:0 auto}}
-figcaption{{text-align:center;margin-top:6px;font-weight:600}}ul{{padding-left:18px}}li span{{color:#777;margin-right:6px}}</style></head>
+figcaption{{text-align:center;margin-top:6px;font-weight:600}}figcaption a{{font-weight:400;color:#1a5fb4}}ul{{padding-left:18px}}li span{{color:#777;margin-right:6px}}</style></head>
 <body><header><h1>Meteostanice – náhled verze 0.2.{run}</h1>
 <div class="meta">Větev {html.escape(ref)}, commit {sha} · snímky pořízeny {ted} v emulátoru (živá data)</div>
 <a class="btn" href="https://github.com/Multipas42/meteostanice/releases/download/nejnovejsi/meteostanice.apk">Stáhnout tuto verzi</a>
