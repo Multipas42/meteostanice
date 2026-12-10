@@ -12,9 +12,9 @@ def popisek(t, sid):
     if not sid: return t
     return (f'{t}<br><a href="https://www.wunderground.com/dashboard/pws/{sid}" target="_blank" '
             f'rel="noopener">{sid} ↗</a>')
-figs = "".join(f'<figure><img src="{f}.png" alt="{t}" loading="lazy"><figcaption>{popisek(t, sid)}</figcaption></figure>'
+figs = "".join(f'<figure><a href="{f}.png" target="_blank"><img src="{f}.png" alt="{t}" loading="lazy"></a><figcaption>{popisek(t, sid)}</figcaption></figure>'
                for f, t, sid in snimky if os.path.exists(f"site/{f}.png"))
-radar = '<img class="velky" src="radar.png" alt="Radar">' if os.path.exists("site/radar.png") else "<p>Snímek radaru chybí.</p>"
+radar = '<a href="radar.png" target="_blank"><img class="velky" src="radar.png" alt="Radar"></a>' if os.path.exists("site/radar.png") else "<p>Snímek radaru chybí.</p>"
 ted = dt.datetime.now(dt.timezone(dt.timedelta(hours=1))).strftime("%d. %m. %Y %H:%M")
 def stranka(soubor, aktivni, obsah):
     nav = "".join(f'<a class="tab{" on" if k == aktivni else ""}" href="{k}.html">{t}</a>'
@@ -25,9 +25,9 @@ def stranka(soubor, aktivni, obsah):
 header{{padding:20px 16px 0;background:#fff;border-bottom:1px solid #ddd}}h1{{margin:0;font-size:22px}}
 .meta{{color:#555;margin-top:4px}}a.btn{{display:inline-block;margin-top:12px;background:#2e9e44;color:#fff;padding:10px 16px;border-radius:10px;text-decoration:none;font-weight:600}}
 nav{{margin-top:14px;display:flex;gap:4px}}a.tab{{padding:10px 18px;text-decoration:none;color:#333;font-weight:600;border-radius:10px 10px 0 0}}a.tab.on{{background:#fff3b0}}
-main{{padding:16px}}.grid{{display:flex;gap:16px;overflow-x:auto;padding-bottom:8px}}
-figure{{margin:0;flex:0 0 auto}}img{{width:260px;border-radius:18px;border:1px solid #ccc;background:#fff}}
-img.velky{{width:min(100%,540px);display:block;margin:0 auto}}
+main{{padding:16px}}.grid{{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr))}}
+figure{{margin:0}}img{{width:100%;height:auto;border-radius:18px;border:1px solid #ccc;background:#fff;display:block}}
+img.velky{{width:auto;max-width:100%;max-height:calc(100vh - 40px);margin:0 auto}}
 figcaption{{text-align:center;margin-top:6px;font-weight:600}}figcaption a{{font-weight:400;color:#1a5fb4}}ul{{padding-left:18px}}li span{{color:#777;margin-right:6px}}</style></head>
 <body><header><h1>Meteostanice – náhled verze 0.2.{run}</h1>
 <div class="meta">Větev {html.escape(ref)}, commit {sha} · snímky pořízeny {ted} v emulátoru (živá data)</div>
