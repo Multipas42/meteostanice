@@ -62,7 +62,7 @@ class SettingsRepositoryTest {
         repo.setStations(listOf(Station("Domov", "   ")))
         val s = repo.settings.first()
         assertEquals("IBRNO343", s.stationId)
-        assertEquals(listOf("Domov", "Práce"), s.stations.map { it.label })
+        assertEquals(listOf("Domov", "Práce", "Luha", "Okrou"), s.stations.map { it.label })
         assertEquals("IBRNO816", s.stations[1].id)
     }
 }

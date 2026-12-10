@@ -58,6 +58,10 @@ data class AppSettings(
         val DEFAULT_STATIONS = listOf(
             Station("Domov", DEFAULT_STATION_ID, DEFAULT_STATION_NAME),
             Station("Práce", "IBRNO816", ""),
+            Station("Luha", "IPOZLO9", "Luha"),
+            Station("Okrou", "IJIHLA59", "Okrou"),
         )
+        /** Zvýšit, když přibudou výchozí stanice – doplní se i těm, kdo už seznam uložili. */
+        const val DEFAULTS_VERSION = 2
     }
 }
