@@ -2,6 +2,8 @@ package cz.meteostanice.app.ui
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.material3.FilterChip
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.border
@@ -89,6 +91,9 @@ fun MainScreen(
     onUpdate: () -> Unit = {},
     updateStatus: UpdateStatus = UpdateStatus.Unknown,
     onOpenStation: () -> Unit = {},
+    stationLabels: List<String> = emptyList(),
+    selectedStation: Int = 0,
+    onSelectStation: (Int) -> Unit = {},
 ) {
     Scaffold { padding ->
         PullToRefreshBox(
@@ -103,7 +108,7 @@ fun MainScreen(
                     .padding(horizontal = 16.dp, vertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Header(state, onOpenSettings, updateStatus, onUpdate, onOpenStation)
+                Header(state, onOpenSettings, updateStatus, onUpdate, onOpenStation, stationLabels, selectedStation, onSelectStation)
                 state.loadProblem?.let { LoadProblemBanner(it, state.loadReason, state.loadNext) }
                 TemperatureAndForecast(state)
                 WindTile(state)
@@ -139,6 +144,7 @@ fun MainScreen(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun Header(
     state: ScreenState,
@@ -146,6 +152,9 @@ private fun Header(
     updateStatus: UpdateStatus = UpdateStatus.Unknown,
     onUpdate: () -> Unit = {},
     onOpenStation: () -> Unit = {},
+    stationLabels: List<String> = emptyList(),
+    selectedStation: Int = 0,
+    onSelectStation: (Int) -> Unit = {},
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -156,6 +165,21 @@ private fun Header(
                 modifier = Modifier.weight(1f).clickable(onClick = onOpenStation),
             )
             TextButton(onClick = onOpenSettings) { Text("Nastavení") }
+        }
+        // Přepínače stanic (Domov, Práce, později chaty).
+        if (stationLabels.size > 1) {
+            Row(
+                Modifier.horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                stationLabels.forEachIndexed { i, label ->
+                    FilterChip(
+                        selected = i == selectedStation,
+                        onClick = { onSelectStation(i) },
+                        label = { Text(label) },
+                    )
+                }
+            }
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
             val dot = when (state.stationOnline) {

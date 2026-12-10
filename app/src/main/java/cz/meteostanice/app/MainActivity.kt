@@ -131,6 +131,7 @@ class MainActivity : ComponentActivity() {
                 } else {
                     val screen by vm.screen.collectAsState(initial = null)
                     val updateStatus by vm.updateStatus.collectAsState()
+                    val settingsNow by vm.settings.collectAsState()
                     val radarState by radar.state.collectAsState()
                     // Stránky: 0 = počasí, 1 = radar (přejetím doleva).
                     val pager = rememberPagerState(pageCount = { 2 })
@@ -157,6 +158,9 @@ class MainActivity : ComponentActivity() {
                                         onUpdate = {
                                             startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(UPDATE_URL)))
                                         },
+                                        stationLabels = settingsNow.stations.map { s -> s.label },
+                                        selectedStation = settingsNow.selected,
+                                        onSelectStation = { i -> scope.launch { vm.settingsRepository.selectStation(i) } },
                                         onOpenStation = {
                                             val id = vm.settings.value.stationId
                                             startActivity(
@@ -244,6 +248,5 @@ private fun actionsFor(repo: SettingsRepository, scope: CoroutineScope) = object
     override fun setWindUnit(v: WindUnit) { scope.launch { repo.setWindUnit(v) } }
     override fun setOfflineMinutes(v: Int) { scope.launch { repo.setOfflineMinutes(v) } }
     override fun setApiKey(v: String) { scope.launch { repo.setApiKey(v) } }
-    override fun setStationId(v: String) { scope.launch { repo.setStationId(v) } }
-    override fun setStationName(v: String) { scope.launch { repo.setStationName(v) } }
+    override fun setStations(v: List<cz.meteostanice.app.settings.Station>) { scope.launch { repo.setStations(v) } }
 }

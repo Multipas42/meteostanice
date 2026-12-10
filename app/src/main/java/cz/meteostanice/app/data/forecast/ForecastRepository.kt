@@ -24,11 +24,17 @@ class ForecastRepository(
     private val _state = MutableStateFlow(ForecastState())
     val state: StateFlow<ForecastState> = _state.asStateFlow()
     private var lastAttempt: Instant? = null
+    private var lastPlace: Pair<Double, Double>? = null
 
+    /** Obnoví po [REFRESH], nebo hned, když se změnila poloha (přepnutí na jinou stanici). */
     suspend fun refreshIfDue(latitude: Double, longitude: Double) {
         val last = lastAttempt
-        if (last != null && Duration.between(last, clock()) < REFRESH) return
+        val place = lastPlace
+        val moved = place == null ||
+            kotlin.math.abs(place.first - latitude) > 0.01 || kotlin.math.abs(place.second - longitude) > 0.01
+        if (!moved && last != null && Duration.between(last, clock()) < REFRESH) return
         lastAttempt = clock()
+        lastPlace = latitude to longitude
         try {
             val f = source.fetch(latitude, longitude)
             _state.value = ForecastState(f, clock(), null)

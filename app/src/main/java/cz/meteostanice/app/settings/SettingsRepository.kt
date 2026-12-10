@@ -20,6 +20,8 @@ class SettingsRepository(private val store: DataStore<Preferences>) {
         val API_KEY = stringPreferencesKey("api_key")
         val STATION_ID = stringPreferencesKey("station_id")
         val STATION_NAME = stringPreferencesKey("station_name")
+        val STATIONS = stringPreferencesKey("stations")
+        val SELECTED = intPreferencesKey("selected_station")
     }
 
     val settings: Flow<AppSettings> = store.data.map { p ->
@@ -30,9 +32,18 @@ class SettingsRepository(private val store: DataStore<Preferences>) {
             windUnit = p[Keys.WIND]?.let { enumOrNull<WindUnit>(it) } ?: d.windUnit,
             offlineMinutes = (p[Keys.OFFLINE] ?: d.offlineMinutes).coerceIn(AppSettings.OFFLINE_RANGE),
             apiKey = p[Keys.API_KEY] ?: d.apiKey,
-            stationId = p[Keys.STATION_ID]?.takeIf { it.isNotBlank() } ?: d.stationId,
-            stationName = p[Keys.STATION_NAME]?.takeIf { it.isNotBlank() } ?: d.stationName,
+            stations = stationsFrom(p),
+            selected = (p[Keys.SELECTED] ?: 0).coerceIn(0, stationsFrom(p).lastIndex),
         )
+    }
+
+    /** Seznam stanic; starší verze měla jednu stanici (station_id/name) → ta se stane „Domovem“. */
+    private fun stationsFrom(p: Preferences): List<Station> {
+        p[Keys.STATIONS]?.let { StationCodec.decode(it) }?.takeIf { it.isNotEmpty() }?.let { return it }
+        val d = AppSettings.DEFAULT_STATIONS
+        val oldId = p[Keys.STATION_ID]?.takeIf { it.isNotBlank() } ?: return d
+        val oldName = p[Keys.STATION_NAME]?.takeIf { it.isNotBlank() }.orEmpty()
+        return listOf(Station("Domov", oldId, oldName)) + d.drop(1)
     }
 
     suspend fun setSource(v: SourceType) = store.edit { it[Keys.SOURCE] = v.name }
@@ -42,8 +53,17 @@ class SettingsRepository(private val store: DataStore<Preferences>) {
     suspend fun setOfflineMinutes(v: Int) =
         store.edit { it[Keys.OFFLINE] = v.coerceIn(AppSettings.OFFLINE_RANGE) }
     suspend fun setApiKey(v: String) = store.edit { it[Keys.API_KEY] = v.trim() }
-    suspend fun setStationId(v: String) = store.edit { it[Keys.STATION_ID] = v.trim().uppercase() }
-    suspend fun setStationName(v: String) = store.edit { it[Keys.STATION_NAME] = v.trim() }
+    /** Uloží seznam stanic (prázdná ID se zahodí; prázdný seznam = výchozí). */
+    suspend fun setStations(list: List<Station>) = store.edit {
+        val clean = list.map { s -> Station(s.label.trim(), s.id.trim().uppercase(), s.name.trim()) }
+            .filter { s -> s.id.isNotEmpty() }
+            .take(AppSettings.MAX_STATIONS)
+        it[Keys.STATIONS] = StationCodec.encode(clean.ifEmpty { AppSettings.DEFAULT_STATIONS })
+        val sel = it[Keys.SELECTED] ?: 0
+        if (sel > clean.lastIndex) it[Keys.SELECTED] = 0
+    }
+
+    suspend fun selectStation(index: Int) = store.edit { it[Keys.SELECTED] = index.coerceAtLeast(0) }
 
     private inline fun <reified E : Enum<E>> enumOrNull(name: String): E? =
         enumValues<E>().firstOrNull { it.name == name }

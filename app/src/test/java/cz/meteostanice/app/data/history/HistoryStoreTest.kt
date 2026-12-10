@@ -34,6 +34,8 @@ class HistoryStoreTest {
         // nová instance načte poslední čas ze souboru
         assertFalse(HistoryStore(f).append(obs("2026-12-09T13:15:00Z"), HistoryOrigin.APP))
         assertEquals(2 to Instant.parse("2026-12-09T13:10:00Z"), HistoryStore(f).summary())
+        // jiná stanice se stejným časem se uloží
+        assertTrue(HistoryStore(f).append(obs("2026-12-09T13:15:00Z").copy(stationId = "IBRNO816"), HistoryOrigin.APP))
         f.delete()
     }
 }

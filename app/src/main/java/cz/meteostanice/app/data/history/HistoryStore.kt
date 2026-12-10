@@ -44,17 +44,18 @@ object HistoryCsv {
  * se uloží jen jednou, i když ho stáhne aplikace i sběr na pozadí.
  */
 class HistoryStore(val file: File) {
-    @Volatile private var lastSaved: Instant? = null
+    /** Čas posledního uloženého měření pro každou stanici. */
+    private val lastSaved = mutableMapOf<String, Instant>()
     @Volatile private var loaded = false
 
     @Synchronized
     fun append(o: Observation, origin: HistoryOrigin): Boolean {
         ensureLoaded()
-        val last = lastSaved
+        val last = lastSaved[o.stationId]
         if (last != null && !o.observedAt.isAfter(last)) return false
         if (!file.exists() || file.length() == 0L) file.writeText(HistoryCsv.HEADER + "\n")
         file.appendText(HistoryCsv.row(o, origin) + "\n")
-        lastSaved = o.observedAt
+        lastSaved[o.stationId] = o.observedAt
         return true
     }
 
@@ -76,7 +77,13 @@ class HistoryStore(val file: File) {
     private fun ensureLoaded() {
         if (loaded) return
         if (file.exists()) {
-            file.useLines { lines -> lines.forEach { l -> HistoryCsv.timeOf(l)?.let { lastSaved = it } } }
+            file.useLines { lines ->
+                lines.forEach { l ->
+                    val t = HistoryCsv.timeOf(l) ?: return@forEach
+                    val id = l.split(';').getOrNull(2) ?: return@forEach
+                    lastSaved[id] = t
+                }
+            }
         }
         loaded = true
     }

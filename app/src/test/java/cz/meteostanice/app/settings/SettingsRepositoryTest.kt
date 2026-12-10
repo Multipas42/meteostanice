@@ -41,13 +41,16 @@ class SettingsRepositoryTest {
         repo.setOfflineMinutes(500)
         repo.setWindUnit(WindUnit.KILOMETERS_PER_HOUR)
         repo.setApiKey("  abc123  ")
-        repo.setStationId(" ibrno999 ")
+        repo.setStations(listOf(Station("Domov", " ibrno999 ", "X"), Station("Chata 1", "ibrno1", "")))
+        repo.selectStation(1)
         val s = repo.settings.first()
         assertEquals(2, s.refreshMinutes)
         assertEquals(120, s.offlineMinutes)
         assertEquals(WindUnit.KILOMETERS_PER_HOUR, s.windUnit)
         assertEquals("abc123", s.apiKey)
-        assertEquals("IBRNO999", s.stationId)
+        assertEquals("IBRNO1", s.stationId)
+        assertEquals("IBRNO1", s.stationName) // bez názvu se ukáže ID
+        assertEquals(listOf("Domov", "Chata 1"), s.stations.map { it.label })
     }
 
     @Test fun unavailableSourceFallsBackToDefault() = runBlocking {
@@ -55,8 +58,11 @@ class SettingsRepositoryTest {
         assertEquals(SourceType.PUBLIC_PAGE, repo.settings.first().source)
     }
 
-    @Test fun blankStationIdFallsBackToDefault() = runBlocking {
-        repo.setStationId("   ")
-        assertEquals("IBRNO343", repo.settings.first().stationId)
+    @Test fun blankStationsFallBackToDefault() = runBlocking {
+        repo.setStations(listOf(Station("Domov", "   ")))
+        val s = repo.settings.first()
+        assertEquals("IBRNO343", s.stationId)
+        assertEquals(listOf("Domov", "Práce"), s.stations.map { it.label })
+        assertEquals("IBRNO816", s.stations[1].id)
     }
 }

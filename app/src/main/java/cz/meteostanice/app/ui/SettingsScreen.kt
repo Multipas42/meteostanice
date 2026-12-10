@@ -49,8 +49,7 @@ interface SettingsActions {
     fun setWindUnit(v: WindUnit)
     fun setOfflineMinutes(v: Int)
     fun setApiKey(v: String)
-    fun setStationId(v: String)
-    fun setStationName(v: String)
+    fun setStations(v: List<cz.meteostanice.app.settings.Station>)
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -149,32 +148,52 @@ fun SettingsScreen(
             }
             HorizontalDivider()
             Section("Stanice") {
-                var id by remember { mutableStateOf(settings.stationId) }
-                var name by remember { mutableStateOf(settings.stationName) }
-                OutlinedTextField(
-                    value = id,
-                    onValueChange = { id = it },
-                    label = { Text("ID stanice") },
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters),
-                )
-                OutlinedTextField(
-                    value = name,
-                    onValueChange = { name = it },
-                    label = { Text("Název") },
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true,
-                )
-                val changed = id.trim().uppercase() != settings.stationId || name.trim() != settings.stationName
-                Button(
-                    onClick = {
-                        actions.setStationId(id)
-                        actions.setStationName(name)
-                    },
-                    enabled = changed && id.isNotBlank() && name.isNotBlank(),
-                ) { Text("Uložit stanici") }
-                Hint("Po změně ID se data stáhnou znovu.")
+                // Úpravy se drží lokálně a uloží se tlačítkem (ať se data nestahují při každém písmenu).
+                var list by remember(settings.stations) { mutableStateOf(settings.stations) }
+                list.forEachIndexed { i, st ->
+                    Text("${i + 1}. ${st.label.ifBlank { "Stanice" }}", style = MaterialTheme.typography.labelLarge)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedTextField(
+                            value = st.label,
+                            onValueChange = { v -> list = list.toMutableList().also { it[i] = st.copy(label = v) } },
+                            label = { Text("Popisek") },
+                            modifier = Modifier.weight(1f),
+                            singleLine = true,
+                        )
+                        OutlinedTextField(
+                            value = st.id,
+                            onValueChange = { v -> list = list.toMutableList().also { it[i] = st.copy(id = v) } },
+                            label = { Text("ID") },
+                            modifier = Modifier.weight(1.2f),
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters),
+                        )
+                    }
+                    Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                        OutlinedTextField(
+                            value = st.name,
+                            onValueChange = { v -> list = list.toMutableList().also { it[i] = st.copy(name = v) } },
+                            label = { Text("Název (nepovinný)") },
+                            modifier = Modifier.weight(1f),
+                            singleLine = true,
+                        )
+                        if (list.size > 1) {
+                            TextButton(onClick = { list = list.toMutableList().also { it.removeAt(i) } }) { Text("Odebrat") }
+                        }
+                    }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (list.size < cz.meteostanice.app.settings.AppSettings.MAX_STATIONS) {
+                        androidx.compose.material3.OutlinedButton(
+                            onClick = { list = list + cz.meteostanice.app.settings.Station("Chata ${list.size - 1}", "", "") },
+                        ) { Text("Přidat stanici") }
+                    }
+                    Button(
+                        onClick = { actions.setStations(list) },
+                        enabled = list != settings.stations && list.all { it.id.isNotBlank() },
+                    ) { Text("Uložit stanice") }
+                }
+                Hint("ID najdeš v adrese stránky stanice: wunderground.com/dashboard/pws/<ID>. Sbírá se historie ze všech stanic.")
             }
             Section("Historie měření") {
                 Text(historyInfo, style = MaterialTheme.typography.bodyMedium)

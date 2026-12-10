@@ -24,14 +24,16 @@ class CollectWorker(context: Context, params: WorkerParameters) : CoroutineWorke
     override suspend fun doWork(): Result {
         val settings = SettingsRepository(applicationContext.settingsStore).settings.first()
         if (settings.source == SourceType.DEMO) return Result.success()
-        return try {
-            val o = publicPageSource.fetchCurrent(settings.stationId)
-            applicationContext.historyStore().append(o, HistoryOrigin.BACKGROUND)
-            Result.success()
-        } catch (e: Exception) {
-            // Chyba sítě apod.: další pokus přijde v příštím intervalu.
-            Result.success()
+        // Všechny sledované stanice (Domov, Práce, chaty…); chyba u jedné nezastaví ostatní.
+        for (station in settings.stations) {
+            try {
+                val o = publicPageSource.fetchCurrent(station.id)
+                applicationContext.historyStore().append(o, HistoryOrigin.BACKGROUND)
+            } catch (e: Exception) {
+                // Chyba sítě apod.: další pokus přijde v příštím intervalu.
+            }
         }
+        return Result.success()
     }
 
     companion object {

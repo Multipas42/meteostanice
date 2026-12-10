@@ -10,6 +10,24 @@ enum class SourceType(val label: String, val available: Boolean) {
     API("API s klíčem (později)", false),
 }
 
+/** Jedna sledovaná stanice: popisek přepínače (Domov, Práce, Chata…), ID na WU a název. */
+data class Station(val label: String, val id: String, val name: String = "") {
+    /** Název k zobrazení; když ho stanice nemá, použije se ID. */
+    val displayName: String get() = name.ifBlank { id }
+}
+
+/** Uložení seznamu stanic do jednoho textu (řádek = stanice, pole oddělená tabulátorem). */
+object StationCodec {
+    fun encode(list: List<Station>): String =
+        list.joinToString("\n") { listOf(it.label, it.id, it.name).joinToString("\t") { f -> f.replace('\t', ' ').replace('\n', ' ') } }
+
+    fun decode(text: String): List<Station> = text.lines().mapNotNull { line ->
+        val f = line.split('\t')
+        val id = f.getOrNull(1)?.trim()?.uppercase().orEmpty()
+        if (id.isEmpty()) null else Station(f[0].trim().ifEmpty { id }, id, f.getOrNull(2)?.trim().orEmpty())
+    }
+}
+
 /** Vše, co jde nastavit bez zásahu do kódu. Ukládá se v telefonu. */
 data class AppSettings(
     val source: SourceType = SourceType.PUBLIC_PAGE,
@@ -17,9 +35,14 @@ data class AppSettings(
     val windUnit: WindUnit = WindUnit.METERS_PER_SECOND,
     val offlineMinutes: Int = DEFAULT_OFFLINE_MINUTES,
     val apiKey: String = "",
-    val stationId: String = DEFAULT_STATION_ID,
-    val stationName: String = DEFAULT_STATION_NAME,
+    /** Sledované stanice (nejméně jedna); [selected] je ta, která se právě zobrazuje. */
+    val stations: List<Station> = DEFAULT_STATIONS,
+    val selected: Int = 0,
 ) {
+    val station: Station get() = stations.getOrElse(selected) { stations.first() }
+    val stationId: String get() = station.id
+    val stationName: String get() = station.displayName
+
     val refreshInterval: Duration get() = Duration.ofMinutes(refreshMinutes.toLong())
     val offlineThreshold: Duration get() = Duration.ofMinutes(offlineMinutes.toLong())
 
@@ -30,5 +53,11 @@ data class AppSettings(
         val OFFLINE_RANGE = 5..120
         const val DEFAULT_STATION_ID = "IBRNO343"
         const val DEFAULT_STATION_NAME = "Slezak Hill"
+        const val MAX_STATIONS = 8
+        /** Domov = stanice kamaráda, Práce = nejbližší veřejná stanice u Jahodové (přání Radka). */
+        val DEFAULT_STATIONS = listOf(
+            Station("Domov", DEFAULT_STATION_ID, DEFAULT_STATION_NAME),
+            Station("Práce", "IBRNO816", ""),
+        )
     }
 }
