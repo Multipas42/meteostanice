@@ -43,8 +43,9 @@ class SettingsRepository(private val store: DataStore<Preferences>) {
         p[Keys.STATIONS]?.let { StationCodec.decode(it) }?.takeIf { it.isNotEmpty() }?.let { saved ->
             // Nové výchozí stanice doplnit jen jednou; když je pak Radek odebere, už se nevrátí.
             if ((p[Keys.DEFAULTS_SEEN] ?: 1) >= AppSettings.DEFAULTS_VERSION) return saved
-            val missing = AppSettings.DEFAULT_STATIONS.filter { d -> saved.none { it.id == d.id } }
-            return (saved + missing).take(AppSettings.MAX_STATIONS)
+            val upgraded = saved.map { st -> AppSettings.REPLACED_IDS[st.id]?.let { st.copy(id = it) } ?: st }
+            val missing = AppSettings.DEFAULT_STATIONS.filter { d -> upgraded.none { it.id == d.id } }
+            return (upgraded + missing).take(AppSettings.MAX_STATIONS)
         }
         val d = AppSettings.DEFAULT_STATIONS
         val oldId = p[Keys.STATION_ID]?.takeIf { it.isNotBlank() } ?: return d

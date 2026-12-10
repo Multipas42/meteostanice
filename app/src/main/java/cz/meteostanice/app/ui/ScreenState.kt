@@ -156,7 +156,8 @@ fun buildScreenState(
     nextAttemptAt: Instant? = null,
     forecast: ForecastState? = null,
 ): ScreenState {
-    val o = state.observation
+    // Měření jiné stanice (těsně po přepnutí) nezobrazovat pod názvem té nové.
+    val o = state.observation?.takeIf { it.stationId == stationId }
     fun time(i: Instant) = TIME.format(i.atZone(zone))
 
     val late = state.fetchedAt != null &&

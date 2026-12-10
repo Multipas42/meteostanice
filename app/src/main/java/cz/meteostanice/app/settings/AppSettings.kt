@@ -59,9 +59,11 @@ data class AppSettings(
             Station("Domov", DEFAULT_STATION_ID, DEFAULT_STATION_NAME),
             Station("Práce", "IBRNO816", ""),
             Station("Luha", "IPOZLO9", "Luha"),
-            Station("Okrou", "IJIHLA59", "Okrou"),
+            Station("Okrou", "IJIHLA105", "Okrou"),
         )
         /** Zvýšit, když přibudou výchozí stanice – doplní se i těm, kdo už seznam uložili. */
-        const val DEFAULTS_VERSION = 2
+        const val DEFAULTS_VERSION = 3
+        /** Vyměněné stanice: stará → nová (IJIHLA59 neměla všechna čidla). */
+        val REPLACED_IDS = mapOf("IJIHLA59" to "IJIHLA105")
     }
 }

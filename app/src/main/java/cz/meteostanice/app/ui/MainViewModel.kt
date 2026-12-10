@@ -96,7 +96,10 @@ class MainViewModel(
         }
         while (true) {
             val last = lastAttemptAt
-            val due = last == null || elapsed(last) >= settings.value.refreshInterval
+            // Zobrazená data jiné stanice (přepnutí, start aplikace) = stáhnout hned.
+            val shown = repository.state.value.observation?.stationId
+            val otherStation = shown != null && shown != settings.value.stationId
+            val due = last == null || otherStation || elapsed(last) >= settings.value.refreshInterval
             if (due) refreshNow()
             // krátké kroky, aby se změna intervalu nebo zdroje projevila hned
             delay(CHECK_EVERY_MS)

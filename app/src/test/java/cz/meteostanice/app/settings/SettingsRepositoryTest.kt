@@ -64,5 +64,6 @@ class SettingsRepositoryTest {
         assertEquals("IBRNO343", s.stationId)
         assertEquals(listOf("Domov", "Práce", "Luha", "Okrou"), s.stations.map { it.label })
         assertEquals("IBRNO816", s.stations[1].id)
+        assertEquals("IJIHLA105", s.stations[3].id)
     }
 }
