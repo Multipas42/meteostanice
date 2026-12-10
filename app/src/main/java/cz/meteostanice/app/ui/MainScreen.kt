@@ -3,6 +3,7 @@ package cz.meteostanice.app.ui
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -177,6 +178,11 @@ private fun Header(
                         selected = i == selectedStation,
                         onClick = { onSelectStation(i) },
                         label = { Text(label) },
+                        // aktivní stanice světle žlutě (přání Radka)
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = Color(0xFFFFF3B0),
+                            selectedLabelColor = Color(0xFF3A3000),
+                        ),
                     )
                 }
             }
