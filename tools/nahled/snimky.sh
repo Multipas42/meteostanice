@@ -24,7 +24,9 @@ shot() { # název, extra argumenty, čekání
 # první spuštění: nechat stáhnout data
 shot uvod "--ei stanice 0" 25
 i=0
-for n in domov prace luha okrou; do shot $n "--ei stanice $i" 20; i=$((i+1)); done
+for n in domov prace luha okrou; do shot $n "--ei stanice $i" 40; i=$((i+1)); done
 shot radar "--ei stanice 0 --es stranka radar" 50
 rm -f $OUT/uvod.png
+# chyby aplikace do logu (ladění náhledu)
+adb logcat -d -s AndroidRuntime:E System.err:W | tail -60 || true
 ls -la $OUT
