@@ -19,7 +19,11 @@ android {
         val sha = System.getenv("GITHUB_SHA")?.take(7) ?: "lokální"
         buildConfigField("String", "GIT_SHA", "\"$sha\"")
         // Jen 64bit ARM (Samsung A56) – mapa MapLibre má velké nativní knihovny.
-        ndk { abiFilters += "arm64-v8a" }
+        ndk {
+            abiFilters += "arm64-v8a"
+            // Pro emulátor v GitHubu (náhledová stránka) i x86_64: ./gradlew -Pemulator ...
+            if (project.hasProperty("emulator")) abiFilters += "x86_64"
+        }
     }
 
     signingConfigs {

@@ -114,7 +114,14 @@ class MainActivity : ComponentActivity() {
                     lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) { vm.autoRefresh() }
                 }
                 val scope = rememberCoroutineScope()
-                var showSettings by remember { mutableStateOf(false) }
+                // Režim pro náhledovou stránku (snímky z emulátoru v GitHubu):
+                // --ei stanice N vybere stanici, --es stranka radar|nastaveni otevře stránku.
+                val shotPage = remember { intent?.getStringExtra("stranka") }
+                val shotStation = remember { intent?.getIntExtra("stanice", -1) ?: -1 }
+                LaunchedEffect(shotStation) {
+                    if (shotStation >= 0) vm.settingsRepository.selectStation(shotStation)
+                }
+                var showSettings by remember { mutableStateOf(shotPage == "nastaveni") }
                 if (showSettings) {
                     BackHandler { showSettings = false }
                     val settings by vm.settings.collectAsState()
@@ -134,7 +141,7 @@ class MainActivity : ComponentActivity() {
                     val settingsNow by vm.settings.collectAsState()
                     val radarState by radar.state.collectAsState()
                     // Stránky: 0 = počasí, 1 = radar (přejetím doleva).
-                    val pager = rememberPagerState(pageCount = { 2 })
+                    val pager = rememberPagerState(initialPage = if (shotPage == "radar") 1 else 0, pageCount = { 2 })
                     LaunchedEffect(pager.currentPage, lifecycleOwner) {
                         if (pager.currentPage == 1) {
                             lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
