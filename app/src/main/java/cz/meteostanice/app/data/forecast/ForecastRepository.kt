@@ -41,11 +41,16 @@ class ForecastRepository(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            _state.update { it.copy(error = describeFailure(e, "")) }
+            // vlastní text: předpověď je z Open-Meteo, ne z Weather Underground
+            val msg = describeFailure(e, "").replace("Weather Underground", "Open-Meteo")
+            _state.update { it.copy(error = msg) }
+            // při chybě zkusit znovu za 2 minuty, ne až za půl hodiny
+            lastAttempt = clock().minus(REFRESH).plus(RETRY_AFTER_ERROR)
         }
     }
 
     companion object {
         val REFRESH: Duration = Duration.ofMinutes(30)
+        val RETRY_AFTER_ERROR: Duration = Duration.ofMinutes(2)
     }
 }
