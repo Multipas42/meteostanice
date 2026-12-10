@@ -18,7 +18,7 @@ shot() { # název, extra argumenty, čekání
 shot uvod "--ei stanice 0" 25
 i=0
 for n in domov prace luha okrou; do shot $n "--ei stanice $i" 20; i=$((i+1)); done
-shot radar "--ei stanice 0 --es stranka radar" 30
+shot radar "--ei stanice 0 --es stranka radar" 50
 shot nastaveni "--es stranka nastaveni" 8
 rm -f $OUT/uvod.png
 ls -la $OUT
