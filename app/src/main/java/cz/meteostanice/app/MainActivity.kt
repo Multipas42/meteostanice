@@ -157,6 +157,15 @@ class MainActivity : ComponentActivity() {
                                         onUpdate = {
                                             startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(UPDATE_URL)))
                                         },
+                                        onOpenStation = {
+                                            val id = vm.settings.value.stationId
+                                            startActivity(
+                                                Intent(
+                                                    Intent.ACTION_VIEW,
+                                                    Uri.parse("https://www.wunderground.com/dashboard/pws/$id"),
+                                                ),
+                                            )
+                                        },
                                     )
                                 }
                             } else {

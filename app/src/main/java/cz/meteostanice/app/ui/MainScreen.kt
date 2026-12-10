@@ -88,6 +88,7 @@ fun MainScreen(
     onOpenSettings: () -> Unit = {},
     onUpdate: () -> Unit = {},
     updateStatus: UpdateStatus = UpdateStatus.Unknown,
+    onOpenStation: () -> Unit = {},
 ) {
     Scaffold { padding ->
         PullToRefreshBox(
@@ -102,7 +103,7 @@ fun MainScreen(
                     .padding(horizontal = 16.dp, vertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Header(state, onOpenSettings, updateStatus, onUpdate)
+                Header(state, onOpenSettings, updateStatus, onUpdate, onOpenStation)
                 state.loadProblem?.let { LoadProblemBanner(it, state.loadReason, state.loadNext) }
                 TemperatureAndForecast(state)
                 WindTile(state)
@@ -144,10 +145,16 @@ private fun Header(
     onOpenSettings: () -> Unit,
     updateStatus: UpdateStatus = UpdateStatus.Unknown,
     onUpdate: () -> Unit = {},
+    onOpenStation: () -> Unit = {},
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(state.stationTitle, style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+            // Klepnutím na název se otevře stránka stanice na Weather Underground (přání Radka).
+            Text(
+                state.stationTitle + " ↗",
+                style = MaterialTheme.typography.titleLarge,
+                modifier = Modifier.weight(1f).clickable(onClick = onOpenStation),
+            )
             TextButton(onClick = onOpenSettings) { Text("Nastavení") }
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
