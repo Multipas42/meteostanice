@@ -18,6 +18,12 @@ adb shell am start -n $PKG/cz.meteostanice.app.MainActivity
 sleep 90
 adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS || true
 adb exec-out screencap -p > $OUT/pocasi.png
+# a na šířku
+adb shell settings put system user_rotation 0
+sleep 15
+adb exec-out screencap -p > $OUT/pocasi-sirka.png
+adb shell settings put system user_rotation 1
+sleep 5
 adb shell am force-stop $PKG
 adb shell am start -n $PKG/cz.meteostanice.app.MainActivity --es stranka radar
 sleep 40

@@ -624,17 +624,22 @@ fun TabletScreen(
                     }
                     TextButton(onClick = onOpenSettings) { Text("Nastavení") }
                 }
-                // Mřížka po dvou: 1–2 stanice = jeden řádek, 3–4 = dva řádky.
-                stations.chunked(2).forEachIndexed { row, pair ->
-                    Row(
-                        Modifier.weight(1f).fillMaxWidth().padding(vertical = 3.dp),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        pair.forEachIndexed { col, st ->
-                            val i = row * 2 + col
-                            StationCell(st, { onOpenStation(i) }, Modifier.weight(1f).fillMaxHeight())
+                // Na výšku mřížka 2 × 2, na šířku všechny vedle sebe (přání Radka).
+                androidx.compose.foundation.layout.BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+                    val perRow = if (maxWidth > maxHeight) stations.size.coerceAtLeast(1) else 2
+                    Column(Modifier.fillMaxSize()) {
+                        stations.chunked(perRow).forEachIndexed { row, group ->
+                            Row(
+                                Modifier.weight(1f).fillMaxWidth().padding(vertical = 3.dp),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                group.forEachIndexed { col, st ->
+                                    val i = row * perRow + col
+                                    StationCell(st, { onOpenStation(i) }, Modifier.weight(1f).fillMaxHeight())
+                                }
+                                repeat(perRow - group.size) { Spacer(Modifier.weight(1f)) }
+                            }
                         }
-                        if (pair.size == 1) Spacer(Modifier.weight(1f))
                     }
                 }
                 Text(
