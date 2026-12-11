@@ -830,8 +830,7 @@ private fun TabletWind(state: ScreenState, modifier: Modifier) {
                 FitText("Vítr", Modifier.weight(0.22f).fillMaxWidth(), maxSp = 22f, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 FitText(withBoldSeparator(state.windSpeed), Modifier.weight(0.5f).fillMaxWidth(), weight = FontWeight.SemiBold)
                 FitText(
-                    withBoldSeparator(state.windDetail.replace("
-", " · ")), Modifier.weight(0.28f).fillMaxWidth(), maxSp = 20f,
+                    withBoldSeparator(state.windDetail.replace("\n", " · ")), Modifier.weight(0.28f).fillMaxWidth(), maxSp = 20f,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
