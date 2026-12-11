@@ -5,6 +5,7 @@ import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.json.JSONObject
+import cz.meteostanice.app.BuildConfig
 import java.util.concurrent.TimeUnit
 
 /** Stav kontroly verze: neznámý (ještě nezjištěno / chyba), aktuální, nebo je novější. */
@@ -57,6 +58,7 @@ class GitHubUpdateChecker(
     }
 
     companion object {
-        const val RELEASE_API = "https://api.github.com/repos/Multipas42/meteostanice/releases/tags/nejnovejsi"
+        // Telefon: vydání „nejnovejsi“, tablet: vydání „tablet“ (viz productFlavors).
+        const val RELEASE_API = "https://api.github.com/repos/Multipas42/meteostanice/releases/tags/" + BuildConfig.RELEASE_TAG
     }
 }

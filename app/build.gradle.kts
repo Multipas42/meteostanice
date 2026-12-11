@@ -26,6 +26,27 @@ android {
         }
     }
 
+    // Dvě oddělené aplikace ze stejného kódu:
+    //  telefon – původní aplikace (Samsung A56), beze změny ID i minima Android 8,
+    //  tablet  – jen pro Asus ZenPad 3S 10 s Androidem 7.0, vlastní ID → jde mít vedle telefonní.
+    flavorDimensions += "zarizeni"
+    productFlavors {
+        create("telefon") {
+            dimension = "zarizeni"
+            buildConfigField("String", "RELEASE_TAG", "\"nejnovejsi\"")
+            buildConfigField("String", "APK_NAME", "\"meteostanice.apk\"")
+        }
+        create("tablet") {
+            dimension = "zarizeni"
+            applicationIdSuffix = ".tablet"
+            minSdk = 24 // Android 7.0
+            // Android 7 na tabletu může běžet jako 32bit (neověřeno) → i 32bit knihovny mapy.
+            ndk { abiFilters += "armeabi-v7a" }
+            buildConfigField("String", "RELEASE_TAG", "\"tablet\"")
+            buildConfigField("String", "APK_NAME", "\"meteostanice-tablet.apk\"")
+        }
+    }
+
     signingConfigs {
         // Pevny ladici klic v repozitari: kazde nove APK jde nainstalovat
         // pres predchozi verzi bez odinstalace. Neni urcen pro Google Play.
@@ -46,6 +67,13 @@ android {
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
+        // java.time apod. i pro Android 7 (tablet); na Androidu 8+ se používá systémová verze.
+        isCoreLibraryDesugaringEnabled = true
+    }
+    // Kontrola, že kód nepoužívá nic novějšího než minimum (hlavně Android 7 u tabletu).
+    lint {
+        checkOnly += "NewApi"
+        abortOnError = true
     }
     kotlinOptions {
         jvmTarget = "17"
@@ -74,6 +102,8 @@ dependencies {
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     implementation("androidx.work:work-runtime-ktx:2.10.0")
     implementation("org.maplibre.gl:android-sdk:11.8.0")
+
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.3")
 
     testImplementation("junit:junit:4.13.2")
     // skutečná implementace org.json pro testy mimo Android

@@ -63,9 +63,10 @@ import cz.meteostanice.app.ui.SettingsScreen
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
-/** Vždy nejnovější sestavení (GitHub Releases, tag „nejnovejsi“). */
+/** Vždy nejnovější sestavení (GitHub Releases; telefon „nejnovejsi“, tablet „tablet“). */
 private const val UPDATE_URL =
-    "https://github.com/Multipas42/meteostanice/releases/download/nejnovejsi/meteostanice.apk"
+    "https://github.com/Multipas42/meteostanice/releases/download/" +
+        BuildConfig.RELEASE_TAG + "/" + BuildConfig.APK_NAME
 
 private val updateChecker = GitHubUpdateChecker()
 

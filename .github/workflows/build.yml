@@ -5,6 +5,11 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+    inputs:
+      telefon:
+        description: "Zveřejnit i telefonní APK (vydání nejnovejsi) a náhledovou stránku"
+        type: boolean
+        default: true
 
 permissions:
   contents: write
@@ -20,18 +25,23 @@ jobs:
           java-version: 17
       - uses: gradle/actions/setup-gradle@v4
       - name: Spustit testy
-        run: ./gradlew testDebugUnitTest --stacktrace
-      - name: Sestavit ladicí APK
-        run: ./gradlew assembleDebug --stacktrace
-      - name: Připravit soubor
-        run: cp app/build/outputs/apk/debug/app-debug.apk meteostanice.apk
+        run: ./gradlew testTelefonDebugUnitTest --stacktrace
+      - name: Kontrola API vůči minimu Androidu (tablet = Android 7)
+        run: ./gradlew lintTelefonDebug lintTabletDebug --stacktrace
+      - name: Sestavit ladicí APK (telefon + tablet)
+        run: ./gradlew assembleTelefonDebug assembleTabletDebug --stacktrace
+      - name: Připravit soubory
+        run: |
+          cp app/build/outputs/apk/telefon/debug/app-telefon-debug.apk meteostanice.apk
+          cp app/build/outputs/apk/tablet/debug/app-tablet-debug.apk meteostanice-tablet.apk
+          ls -l meteostanice*.apk
       - uses: actions/upload-artifact@v4
         with:
           name: meteostanice-apk
-          path: meteostanice.apk
+          path: meteostanice*.apk
       # Nejnovější sestavení jako „vydání“ s přímým odkazem ke stažení do telefonu.
       - name: Zveřejnit ke stažení (Releases)
-        if: github.event_name != 'pull_request'
+        if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.telefon)
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -41,11 +51,23 @@ jobs:
             --prerelease \
             --title "Verze 0.2.${GITHUB_RUN_NUMBER} (${GITHUB_REF_NAME})" \
             --notes "Sestaveno z větve ${GITHUB_REF_NAME}, commit ${GITHUB_SHA::7}. Stáhni meteostanice.apk a nainstaluj."
+      # Tabletová aplikace (Android 7) má vlastní vydání a vlastní odkaz.
+      - name: Zveřejnit tabletovou verzi (Releases)
+        if: github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete tablet --cleanup-tag --yes || true
+          gh release create tablet meteostanice-tablet.apk \
+            --target "$GITHUB_SHA" \
+            --prerelease \
+            --title "Tablet 0.2.${GITHUB_RUN_NUMBER} (${GITHUB_REF_NAME})" \
+            --notes "Verze jen pro tablet s Androidem 7. Sestaveno z větve ${GITHUB_REF_NAME}, commit ${GITHUB_SHA::7}. Stáhni meteostanice-tablet.apk a nainstaluj."
 
   # Náhledová stránka: nová verze v emulátoru se živými daty → snímky → GitHub Pages (větev gh-pages).
   nahled:
     needs: build
-    if: github.event_name != 'pull_request'
+    if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.telefon)
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
@@ -58,7 +80,7 @@ jobs:
           java-version: 17
       - uses: gradle/actions/setup-gradle@v4
       - name: APK pro emulátor (x86_64 + arm64)
-        run: ./gradlew assembleDebug -Pemulator --stacktrace
+        run: ./gradlew assembleTelefonDebug -Pemulator --stacktrace
       - name: Povolit KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -73,7 +95,7 @@ jobs:
           profile: pixel_7
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
-          script: bash tools/nahled/snimky.sh app/build/outputs/apk/debug/app-debug.apk
+          script: bash tools/nahled/snimky.sh app/build/outputs/apk/telefon/debug/app-telefon-debug.apk
       - name: Stránka
         run: python3 tools/nahled/stranka.py
       - name: Zveřejnit na GitHub Pages
