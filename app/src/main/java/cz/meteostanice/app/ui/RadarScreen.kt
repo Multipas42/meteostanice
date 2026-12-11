@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
@@ -129,6 +130,7 @@ fun RadarScreen(
             Modifier
                 .fillMaxSize()
                 .statusBarsPadding()
+                .navigationBarsPadding()
                 .padding(horizontal = 12.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
@@ -215,7 +217,7 @@ private fun TimeBar(
             textAlign = TextAlign.Center,
             modifier = Modifier
                 .padding(end = 4.dp)
-                .size(width = 30.dp, height = 40.dp)
+                .size(width = 30.dp, height = 44.dp)
                 .background(BarGreen, RoundedCornerShape(6.dp))
                 .clickable(onClick = onPlay)
                 .wrapContentHeight(),
@@ -245,7 +247,7 @@ private fun TimeBar(
                 Modifier
                     .weight(1f)
                     .padding(horizontal = 0.5.dp)
-                    .height(40.dp)
+                    .height(44.dp)
                     .background(bg, RoundedCornerShape(5.dp))
                     .then(
                         if (i == latestIndex) Modifier.border(2.dp, MaterialTheme.colorScheme.onSurface, RoundedCornerShape(5.dp))
