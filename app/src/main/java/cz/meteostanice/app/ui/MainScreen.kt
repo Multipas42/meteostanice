@@ -457,19 +457,20 @@ private fun Tile(
     valueSize: Int = 22,
 ) {
     TileSurface(modifier.heightIn(min = 88.dp), tone) {
-        Column(Modifier.fillMaxWidth()) {
+        Column(Modifier.fillMaxSize()) {
             Text(label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                // jeden řádek; když se slovo nevejde (velké písmo v telefonu), písmo se zmenší
-                ShrinkText(value, valueSize.toFloat(), FontWeight.SemiBold, Modifier.weight(1f))
-                if (icon.isNotEmpty()) Text(icon, fontSize = 34.sp)
-            }
-            if (!sub.isNullOrEmpty()) {
+            // jeden řádek; když se slovo nevejde (velké písmo v telefonu), písmo se zmenší
+            ShrinkText(value, valueSize.toFloat(), FontWeight.SemiBold, Modifier.fillMaxWidth())
+            Spacer(Modifier.weight(1f))
+            // ikonka (oblačnost) vpravo dole, kde je místo – větší (přání Radka)
+            Row(verticalAlignment = Alignment.Bottom) {
                 Text(
-                    sub,
+                    sub.orEmpty(),
                     style = if (smallSub) MaterialTheme.typography.labelSmall else MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.weight(1f),
                 )
+                if (icon.isNotEmpty()) Text(icon, fontSize = 46.sp, modifier = Modifier.offset(x = 4.dp, y = 4.dp))
             }
         }
     }
