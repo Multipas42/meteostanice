@@ -41,6 +41,9 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.layout.requiredSize
@@ -336,11 +339,12 @@ private fun TemperatureAndForecast(state: ScreenState) {
                     if (isSystemInDarkTheme()) Color(0xFF8AB4F8) else Color(0xFF0D3B8C)
                 } else Color.Unspecified,
             )
-            Text(
+            ShrinkText(
                 state.feelsLike,
-                style = MaterialTheme.typography.bodySmall,
+                MaterialTheme.typography.bodySmall.fontSize.value,
+                null,
+                Modifier,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
             )
             state.bike?.let {
                 Spacer(Modifier.height(6.dp))
@@ -456,7 +460,8 @@ private fun Tile(
         Column(Modifier.fillMaxWidth()) {
             Text(label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(value, fontSize = valueSize.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                // jeden řádek; když se slovo nevejde (velké písmo v telefonu), písmo se zmenší
+                ShrinkText(value, valueSize.toFloat(), FontWeight.SemiBold, Modifier.weight(1f))
                 if (icon.isNotEmpty()) Text(icon, fontSize = 34.sp)
             }
             if (!sub.isNullOrEmpty()) {
@@ -913,4 +918,32 @@ private fun FitText(
             Text(text.toString(), style = style, maxLines = maxLines, softWrap = maxLines > 1)
         }
     }
+}
+
+/**
+ * Text na jeden řádek: když se nevejde do šířky, zmenšuje písmo (po 8 %), dokud se nevejde.
+ * Na rozdíl od [FitText] funguje i v řádcích s výškou podle obsahu.
+ */
+@Composable
+private fun ShrinkText(
+    text: String,
+    sizeSp: Float,
+    weight: FontWeight?,
+    modifier: Modifier,
+    color: Color = Color.Unspecified,
+) {
+    var size by androidx.compose.runtime.remember(text, sizeSp) { androidx.compose.runtime.mutableFloatStateOf(sizeSp) }
+    var ready by androidx.compose.runtime.remember(text, sizeSp) { androidx.compose.runtime.mutableStateOf(false) }
+    Text(
+        text,
+        fontSize = size.sp,
+        fontWeight = weight,
+        color = color,
+        maxLines = 1,
+        softWrap = false,
+        modifier = modifier.drawWithContent { if (ready) drawContent() },
+        onTextLayout = { r ->
+            if (r.didOverflowWidth && size > sizeSp * 0.4f) size *= 0.92f else ready = true
+        },
+    )
 }
