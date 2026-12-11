@@ -41,7 +41,10 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.runtime.remember
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.foundation.layout.requiredSize
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
@@ -656,61 +659,254 @@ fun TabletScreen(
     }
 }
 
-/** Jedna stanice v mřížce tabletu: název (klepnutím web WU), stav, pod tím zmenšený obsah. */
+/**
+ * Jedna stanice v mřížce tabletu. Dlaždice vyplní celou výšku buňky a písmo každé
+ * hodnoty je tak velké, jak dovolí místo (přání Radka: co největší čísla).
+ */
 @Composable
 private fun StationCell(state: ScreenState, onOpenStation: () -> Unit, modifier: Modifier) {
     Surface(
         modifier = modifier.border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(14.dp)),
         shape = RoundedCornerShape(14.dp),
     ) {
-        FitToBox(designWidth = 380.dp, modifier = Modifier.fillMaxSize().padding(8.dp)) {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(
-                    state.stationTitle + " ↗",
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                    modifier = Modifier.clickable(onClick = onOpenStation),
+        androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize().padding(6.dp)) {
+            // Úzký vysoký sloupec (na šířku 4 vedle sebe) = dlaždice pod sebou, jinak po dvou.
+            val cols = if (maxWidth / maxHeight < 0.5f) 1 else 2
+            val gap = 6.dp
+            Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(gap)) {
+                FitText(
+                    state.stationTitle + " ↗", Modifier.weight(0.32f).fillMaxWidth().clickable(onClick = onOpenStation),
+                    weight = FontWeight.SemiBold, maxSp = 30f,
                 )
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.weight(0.2f).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     val dot = when (state.stationOnline) {
                         true -> OnlineGreen
                         false -> MaterialTheme.colorScheme.error
                         null -> MaterialTheme.colorScheme.outline
                     }
                     Box(Modifier.size(8.dp).background(dot, CircleShape))
-                    Spacer(Modifier.size(8.dp))
-                    Text(
-                        state.statusLine,
-                        style = MaterialTheme.typography.bodyMedium,
+                    Spacer(Modifier.size(6.dp))
+                    FitText(
+                        state.statusLine, Modifier.weight(1f).fillMaxHeight(), maxSp = 18f,
                         color = if (state.stationOnline == false) MaterialTheme.colorScheme.error
                         else MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
                     )
                 }
-                StationBody(state)
+                state.loadProblem?.let {
+                    Surface(
+                        color = MaterialTheme.colorScheme.errorContainer,
+                        shape = RoundedCornerShape(8.dp),
+                        modifier = Modifier.weight(0.3f).fillMaxWidth(),
+                    ) {
+                        FitText(it, Modifier.padding(horizontal = 6.dp), maxSp = 20f, color = MaterialTheme.colorScheme.onErrorContainer)
+                    }
+                }
+                TabletTemperature(state, Modifier.weight(if (cols == 1) 2.0f else 1.7f).fillMaxWidth())
+                TabletWind(state, Modifier.weight(if (cols == 1) 1.15f else 1.1f).fillMaxWidth())
+                val hasSky = state.solarCondition.isNotEmpty()
+                val tiles = listOf(
+                    TabletTileData("Srážky", state.precipRate, state.precipTotal, state.rainTone),
+                    TabletTileData(
+                        "Sluneční záření",
+                        if (hasSky) state.solarCondition.replace("\n", " ") else state.solar,
+                        if (hasSky) listOf(state.solarPercent, state.solar).filter { it.isNotEmpty() }.joinToString(" · ") else null,
+                        state.solarTone, state.solarIcon,
+                    ),
+                    TabletTileData("Vlhkost", state.humidity, null),
+                    TabletTileData("Rosný bod", state.dewPoint, null),
+                    TabletTileData("UV index", state.uvIndex, state.uvLevel),
+                    TabletTileData("Tlak", state.pressure, null),
+                )
+                tiles.chunked(cols).forEach { row ->
+                    Row(
+                        Modifier.weight(if (cols == 1) 0.8f else 1.1f).fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(gap),
+                    ) {
+                        row.forEach { t -> TabletTile(t, Modifier.weight(1f).fillMaxHeight()) }
+                    }
+                }
             }
         }
     }
 }
 
-/**
- * Vykreslí obsah v šířce [designWidth] (jako v telefonu) a celý ho zmenší,
- * aby se vešel do dostupného místa. Zvětšuje nejvýš o 30 %.
- */
+private data class TabletTileData(
+    val label: String,
+    val value: String,
+    val sub: String?,
+    val tone: TileTone = TileTone.NEUTRAL,
+    val icon: String = "",
+)
+
 @Composable
-private fun FitToBox(designWidth: androidx.compose.ui.unit.Dp, modifier: Modifier, content: @Composable () -> Unit) {
-    androidx.compose.ui.layout.Layout(content, modifier.clipToBounds()) { measurables, c ->
-        val w = designWidth.roundToPx()
-        val p = measurables.first().measure(androidx.compose.ui.unit.Constraints(minWidth = w, maxWidth = w))
-        val scale = minOf(c.maxWidth.toFloat() / w, c.maxHeight.toFloat() / p.height.coerceAtLeast(1), 1.3f)
-        layout(c.maxWidth, c.maxHeight) {
-            val x = ((c.maxWidth - w * scale) / 2f).toInt()
-            p.placeWithLayer(x, 0) {
-                scaleX = scale
-                scaleY = scale
-                transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 0f)
+private fun TabletTile(t: TabletTileData, modifier: Modifier) {
+    Surface(color = toneColor(t.tone), shape = RoundedCornerShape(12.dp), modifier = modifier) {
+        Column(Modifier.fillMaxSize().padding(horizontal = 8.dp, vertical = 4.dp)) {
+            FitText(t.label, Modifier.weight(0.28f).fillMaxWidth(), maxSp = 22f, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Row(Modifier.weight(0.5f).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                FitText(t.value, Modifier.weight(1f).fillMaxHeight(), weight = FontWeight.SemiBold)
+                if (t.icon.isNotEmpty()) FitText(t.icon, Modifier.fillMaxHeight().aspectRatio(1f))
             }
+            FitText(
+                t.sub.orEmpty(), Modifier.weight(0.22f).fillMaxWidth(), maxSp = 20f,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+/** Předpověď (vlevo) a velká teplota s kolem (vpravo), vše podle dostupného místa. */
+@Composable
+private fun TabletTemperature(state: ScreenState, modifier: Modifier) {
+    Row(modifier) {
+        androidx.compose.foundation.layout.BoxWithConstraints(Modifier.weight(1.45f).fillMaxHeight()) {
+            val rows = state.forecastRows
+            val measurer = androidx.compose.ui.text.rememberTextMeasurer()
+            val lineH = constraints.maxHeight / (rows.size + 1).coerceAtLeast(2)
+            // jedna velikost písma pro celou tabulku: nejdelší řádek se musí vejít
+            val longest = rows.maxByOrNull { rowText(it).length }?.let { rowText(it) } ?: "Předpověď"
+            val sp = remember(longest, constraints.maxWidth, lineH) {
+                fitSp(measurer, longest, (constraints.maxWidth * 0.92f).toInt(), lineH, 1, 6f, 30f)
+            }
+            Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.SpaceEvenly) {
+                Text("Předpověď", fontSize = sp.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                if (rows.isEmpty()) {
+                    Text(state.forecastNote ?: "", fontSize = sp.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                rows.forEach { r ->
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        val st = androidx.compose.ui.text.TextStyle(fontSize = sp.sp)
+                        Text(r.time, style = st, maxLines = 1, softWrap = false, modifier = Modifier.weight(1.15f))
+                        Text(r.icon, style = st, maxLines = 1, softWrap = false, modifier = Modifier.weight(0.7f))
+                        Text(r.temperature, style = st, maxLines = 1, softWrap = false, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(0.8f))
+                        Text(r.precipitation, style = st, maxLines = 1, softWrap = false, modifier = Modifier.weight(1.3f))
+                        Text(r.wind, style = st, maxLines = 1, softWrap = false, modifier = Modifier.weight(1.1f))
+                    }
+                }
+            }
+        }
+        Box(
+            Modifier
+                .padding(horizontal = 6.dp)
+                .width(3.dp)
+                .fillMaxHeight()
+                .background(MaterialTheme.colorScheme.onSurface),
+        )
+        Column(
+            Modifier
+                .weight(1f)
+                .fillMaxHeight()
+                .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(12.dp))
+                .padding(4.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            FitText(
+                state.temperature, Modifier.weight(0.42f).fillMaxWidth(), weight = FontWeight.SemiBold,
+                align = TextAlign.Center,
+                color = if (state.freezing) {
+                    if (isSystemInDarkTheme()) Color(0xFF8AB4F8) else Color(0xFF0D3B8C)
+                } else Color.Unspecified,
+            )
+            FitText(
+                state.feelsLike, Modifier.weight(0.16f).fillMaxWidth(), maxSp = 20f, align = TextAlign.Center,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            state.bike?.let { b -> ScaledBox(64.dp, Modifier.weight(0.42f).fillMaxWidth()) { BikeBadge(b) } }
+        }
+    }
+}
+
+private fun rowText(r: ForecastRow) = "${r.time}  ${r.icon}  ${r.temperature}  ${r.precipitation}  ${r.wind}"
+
+@Composable
+private fun TabletWind(state: ScreenState, modifier: Modifier) {
+    Surface(color = toneColor(state.windTone), shape = RoundedCornerShape(12.dp), modifier = modifier) {
+        Row(Modifier.fillMaxSize().padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f).fillMaxHeight()) {
+                FitText("Vítr", Modifier.weight(0.22f).fillMaxWidth(), maxSp = 22f, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                FitText(withBoldSeparator(state.windSpeed), Modifier.weight(0.5f).fillMaxWidth(), weight = FontWeight.SemiBold)
+                FitText(
+                    withBoldSeparator(state.windDetail), Modifier.weight(0.28f).fillMaxWidth(), maxSp = 20f, maxLines = 2,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            state.windArrowDeg?.let { deg ->
+                ScaledBox(112.dp, Modifier.fillMaxHeight().aspectRatio(1f)) { WindArrow(deg) }
+            }
+        }
+    }
+}
+
+/** Obsah pevné velikosti [base] zvětšený/zmenšený tak, aby vyplnil místo. */
+@Composable
+private fun ScaledBox(base: androidx.compose.ui.unit.Dp, modifier: Modifier, content: @Composable () -> Unit) {
+    androidx.compose.foundation.layout.BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
+        val scale = minOf(maxWidth / base, maxHeight / base)
+        Box(
+            Modifier
+                .requiredSize(base)
+                .graphicsLayer { scaleX = scale; scaleY = scale },
+            contentAlignment = Alignment.Center,
+        ) { content() }
+    }
+}
+
+/** Největší velikost písma (sp), při které se text vejde do šířky [w] a výšky [h] (px). */
+private fun fitSp(
+    measurer: androidx.compose.ui.text.TextMeasurer,
+    text: Any,
+    w: Int,
+    h: Int,
+    maxLines: Int,
+    minSp: Float,
+    maxSp: Float,
+    weight: FontWeight? = null,
+): Float {
+    if (w <= 0 || h <= 0) return minSp
+    var lo = minSp
+    var hi = maxSp
+    repeat(10) {
+        val mid = (lo + hi) / 2
+        val style = androidx.compose.ui.text.TextStyle(fontSize = mid.sp, fontWeight = weight)
+        val r = when (text) {
+            is AnnotatedString -> measurer.measure(
+                text, style, maxLines = maxLines, softWrap = maxLines > 1,
+                constraints = androidx.compose.ui.unit.Constraints(maxWidth = w),
+            )
+            else -> measurer.measure(
+                AnnotatedString(text.toString()), style, maxLines = maxLines, softWrap = maxLines > 1,
+                constraints = androidx.compose.ui.unit.Constraints(maxWidth = w),
+            )
+        }
+        if (!r.hasVisualOverflow && r.size.height <= h) lo = mid else hi = mid
+    }
+    return lo
+}
+
+/** Text, který si sám zvolí co největší písmo, aby vyplnil přidělené místo. */
+@Composable
+private fun FitText(
+    text: Any,
+    modifier: Modifier,
+    weight: FontWeight? = null,
+    color: Color = Color.Unspecified,
+    maxSp: Float = 120f,
+    maxLines: Int = 1,
+    align: TextAlign? = null,
+) {
+    val measurer = androidx.compose.ui.text.rememberTextMeasurer()
+    androidx.compose.foundation.layout.BoxWithConstraints(
+        modifier,
+        contentAlignment = if (align == TextAlign.Center) Alignment.Center else Alignment.CenterStart,
+    ) {
+        val w = constraints.maxWidth
+        val h = constraints.maxHeight
+        val sp = remember(text, w, h, maxSp, maxLines, weight) { fitSp(measurer, text, w, h, maxLines, 6f, maxSp, weight) }
+        val style = androidx.compose.ui.text.TextStyle(fontSize = sp.sp, fontWeight = weight, color = color, textAlign = align ?: TextAlign.Unspecified)
+        if (text is AnnotatedString) {
+            Text(text, style = style, maxLines = maxLines, softWrap = maxLines > 1)
+        } else {
+            Text(text.toString(), style = style, maxLines = maxLines, softWrap = maxLines > 1)
         }
     }
 }
