@@ -743,14 +743,18 @@ private fun TabletTile(t: TabletTileData, modifier: Modifier) {
     Surface(color = toneColor(t.tone), shape = RoundedCornerShape(12.dp), modifier = modifier) {
         Column(Modifier.fillMaxSize().padding(horizontal = 8.dp, vertical = 4.dp)) {
             FitText(t.label, Modifier.weight(0.28f).fillMaxWidth(), maxSp = 22f, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Row(Modifier.weight(0.5f).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            // bez druhého řádku dostane hodnota i jeho místo
+            val hasSub = !t.sub.isNullOrEmpty()
+            Row(Modifier.weight(if (hasSub) 0.5f else 0.72f).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 FitText(t.value, Modifier.weight(1f).fillMaxHeight(), weight = FontWeight.SemiBold)
                 if (t.icon.isNotEmpty()) FitText(t.icon, Modifier.fillMaxHeight().aspectRatio(1f))
             }
-            FitText(
-                t.sub.orEmpty(), Modifier.weight(0.22f).fillMaxWidth(), maxSp = 20f,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            if (hasSub) {
+                FitText(
+                    t.sub.orEmpty(), Modifier.weight(0.22f).fillMaxWidth(), maxSp = 20f,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
     }
 }
@@ -766,7 +770,7 @@ private fun TabletTemperature(state: ScreenState, modifier: Modifier) {
             // jedna velikost písma pro celou tabulku: nejdelší řádek se musí vejít
             val longest = rows.maxByOrNull { rowText(it).length }?.let { rowText(it) } ?: "Předpověď"
             val sp = remember(longest, constraints.maxWidth, lineH) {
-                fitSp(measurer, longest, (constraints.maxWidth * 0.92f).toInt(), lineH, 1, 6f, 30f)
+                fitSp(measurer, longest, (constraints.maxWidth * 0.78f).toInt(), lineH, 1, 6f, 30f)
             }
             Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.SpaceEvenly) {
                 Text("Předpověď", fontSize = sp.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
@@ -779,8 +783,8 @@ private fun TabletTemperature(state: ScreenState, modifier: Modifier) {
                         Text(r.time, style = st, maxLines = 1, softWrap = false, modifier = Modifier.weight(1.15f))
                         Text(r.icon, style = st, maxLines = 1, softWrap = false, modifier = Modifier.weight(0.7f))
                         Text(r.temperature, style = st, maxLines = 1, softWrap = false, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(0.8f))
-                        Text(r.precipitation, style = st, maxLines = 1, softWrap = false, modifier = Modifier.weight(1.3f))
-                        Text(r.wind, style = st, maxLines = 1, softWrap = false, modifier = Modifier.weight(1.1f))
+                        Text(r.precipitation, style = st, maxLines = 1, softWrap = false, modifier = Modifier.weight(1.55f))
+                        Text(r.wind, style = st, maxLines = 1, softWrap = false, modifier = Modifier.weight(1.3f))
                     }
                 }
             }
@@ -826,7 +830,8 @@ private fun TabletWind(state: ScreenState, modifier: Modifier) {
                 FitText("Vítr", Modifier.weight(0.22f).fillMaxWidth(), maxSp = 22f, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 FitText(withBoldSeparator(state.windSpeed), Modifier.weight(0.5f).fillMaxWidth(), weight = FontWeight.SemiBold)
                 FitText(
-                    withBoldSeparator(state.windDetail), Modifier.weight(0.28f).fillMaxWidth(), maxSp = 20f, maxLines = 2,
+                    withBoldSeparator(state.windDetail.replace("
+", " · ")), Modifier.weight(0.28f).fillMaxWidth(), maxSp = 20f,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
