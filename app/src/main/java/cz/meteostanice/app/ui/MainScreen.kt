@@ -41,6 +41,7 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
@@ -110,37 +111,45 @@ fun MainScreen(
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 Header(state, onOpenSettings, updateStatus, onUpdate, onOpenStation, stationLabels, selectedStation, onSelectStation)
-                state.loadProblem?.let { LoadProblemBanner(it, state.loadReason, state.loadNext) }
-                TemperatureAndForecast(state)
-                WindTile(state)
-                // Pořadí podle Radka: srážky + záření, vlhkost + rosný bod, UV + tlak.
-                Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Tile("Srážky", state.precipRate, state.precipTotal, Modifier.weight(1f).fillMaxHeight(), state.rainTone)
-                    // Odhad oblačnosti je hlavní údaj, W/m² pod ním; bez odhadu jen W/m².
-                    val hasSky = state.solarCondition.isNotEmpty()
-                    Tile(
-                        "Sluneční záření",
-                        if (hasSky) state.solarCondition else state.solar,
-                        if (hasSky) {
-                            listOf(state.solarPercent, state.solar).filter { it.isNotEmpty() }.joinToString(" · ")
-                                .replace(" W/m²", NO_BREAK_WM2) // jednotka se nerozdělí na dva řádky
-                        } else null,
-                        Modifier.weight(1f).fillMaxHeight(),
-                        state.solarTone, icon = state.solarIcon, smallSub = true,
-                        valueSize = if (hasSky) 20 else 22,
-                    )
-                }
-                Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Tile("Vlhkost", state.humidity, null, Modifier.weight(1f).fillMaxHeight())
-                    Tile("Rosný bod", state.dewPoint, null, Modifier.weight(1f).fillMaxHeight())
-                }
-                Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Tile("UV index", state.uvIndex, state.uvLevel, Modifier.weight(1f).fillMaxHeight())
-                    Tile("Tlak", state.pressure, null, Modifier.weight(1f).fillMaxHeight())
-                }
+                StationBody(state)
                 Spacer(Modifier.height(8.dp))
                 Footer(onUpdate, updateStatus)
             }
+        }
+    }
+}
+
+/** Obsah jedné stanice pod hlavičkou: teplota s předpovědí a všechny dlaždice (telefon i tablet). */
+@Composable
+internal fun StationBody(state: ScreenState) {
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        state.loadProblem?.let { LoadProblemBanner(it, state.loadReason, state.loadNext) }
+        TemperatureAndForecast(state)
+        WindTile(state)
+        // Pořadí podle Radka: srážky + záření, vlhkost + rosný bod, UV + tlak.
+        Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Tile("Srážky", state.precipRate, state.precipTotal, Modifier.weight(1f).fillMaxHeight(), state.rainTone)
+            // Odhad oblačnosti je hlavní údaj, W/m² pod ním; bez odhadu jen W/m².
+            val hasSky = state.solarCondition.isNotEmpty()
+            Tile(
+                "Sluneční záření",
+                if (hasSky) state.solarCondition else state.solar,
+                if (hasSky) {
+                    listOf(state.solarPercent, state.solar).filter { it.isNotEmpty() }.joinToString(" · ")
+                        .replace(" W/m²", NO_BREAK_WM2) // jednotka se nerozdělí na dva řádky
+                } else null,
+                Modifier.weight(1f).fillMaxHeight(),
+                state.solarTone, icon = state.solarIcon, smallSub = true,
+                valueSize = if (hasSky) 20 else 22,
+            )
+        }
+        Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Tile("Vlhkost", state.humidity, null, Modifier.weight(1f).fillMaxHeight())
+            Tile("Rosný bod", state.dewPoint, null, Modifier.weight(1f).fillMaxHeight())
+        }
+        Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Tile("UV index", state.uvIndex, state.uvLevel, Modifier.weight(1f).fillMaxHeight())
+            Tile("Tlak", state.pressure, null, Modifier.weight(1f).fillMaxHeight())
         }
     }
 }
@@ -576,4 +585,127 @@ private fun MainScreenPreview() {
         solar = "0,0 W/m²", solarSub = "zataženo · 16 % jasna", solarIcon = "☁️", solarCondition = "zataženo", solarPercent = "16 % jasna", solarTone = TileTone.GREY, isLoading = false,
     )
     MeteostaniceTheme { MainScreen(sample, onRefresh = {}) }
+}
+
+/**
+ * Tablet na výšku (přání Radka): všechny stanice najednou v mřížce 2 × 2.
+ * Každá buňka je stejné rozložení jako v telefonu, jen zmenšené, aby se vešlo bez posouvání.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun TabletScreen(
+    stations: List<ScreenState>,
+    onRefresh: () -> Unit,
+    onOpenSettings: () -> Unit,
+    onOpenStation: (Int) -> Unit,
+    onUpdate: () -> Unit,
+    updateStatus: UpdateStatus,
+) {
+    Scaffold { padding ->
+        PullToRefreshBox(
+            isRefreshing = stations.any { it.isLoading },
+            onRefresh = onRefresh,
+            modifier = Modifier.fillMaxSize().padding(padding),
+        ) {
+            Column(Modifier.fillMaxSize().padding(horizontal = 8.dp, vertical = 6.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Meteostanice", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+                    if (updateStatus is UpdateStatus.Available) {
+                        Text(
+                            "Nová verze" + (updateStatus.version?.let { " $it" } ?: "") + " – klepni",
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onError,
+                            modifier = Modifier
+                                .background(MaterialTheme.colorScheme.error, RoundedCornerShape(6.dp))
+                                .clickable(onClick = onUpdate)
+                                .padding(horizontal = 8.dp, vertical = 3.dp),
+                        )
+                    }
+                    TextButton(onClick = onOpenSettings) { Text("Nastavení") }
+                }
+                // Mřížka po dvou: 1–2 stanice = jeden řádek, 3–4 = dva řádky.
+                stations.chunked(2).forEachIndexed { row, pair ->
+                    Row(
+                        Modifier.weight(1f).fillMaxWidth().padding(vertical = 3.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        pair.forEachIndexed { col, st ->
+                            val i = row * 2 + col
+                            StationCell(st, { onOpenStation(i) }, Modifier.weight(1f).fillMaxHeight())
+                        }
+                        if (pair.size == 1) Spacer(Modifier.weight(1f))
+                    }
+                }
+                Text(
+                    "Verze ${BuildConfig.VERSION_NAME} (${BuildConfig.GIT_SHA}) · data: Weather Underground · " +
+                        "předpověď: ALADIN (ČHMÚ) přes Open-Meteo, CC BY 4.0 · stažením dolů obnovíš",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
+                    textAlign = TextAlign.Center,
+                    maxLines = 1,
+                )
+            }
+        }
+    }
+}
+
+/** Jedna stanice v mřížce tabletu: název (klepnutím web WU), stav, pod tím zmenšený obsah. */
+@Composable
+private fun StationCell(state: ScreenState, onOpenStation: () -> Unit, modifier: Modifier) {
+    Surface(
+        modifier = modifier.border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(14.dp)),
+        shape = RoundedCornerShape(14.dp),
+    ) {
+        FitToBox(designWidth = 380.dp, modifier = Modifier.fillMaxSize().padding(8.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(
+                    state.stationTitle + " ↗",
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    modifier = Modifier.clickable(onClick = onOpenStation),
+                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    val dot = when (state.stationOnline) {
+                        true -> OnlineGreen
+                        false -> MaterialTheme.colorScheme.error
+                        null -> MaterialTheme.colorScheme.outline
+                    }
+                    Box(Modifier.size(8.dp).background(dot, CircleShape))
+                    Spacer(Modifier.size(8.dp))
+                    Text(
+                        state.statusLine,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = if (state.stationOnline == false) MaterialTheme.colorScheme.error
+                        else MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                    )
+                }
+                StationBody(state)
+            }
+        }
+    }
+}
+
+/**
+ * Vykreslí obsah v šířce [designWidth] (jako v telefonu) a celý ho zmenší,
+ * aby se vešel do dostupného místa. Zvětšuje nejvýš o 30 %.
+ */
+@Composable
+private fun FitToBox(designWidth: androidx.compose.ui.unit.Dp, modifier: Modifier, content: @Composable () -> Unit) {
+    androidx.compose.ui.layout.Layout(content, modifier.clipToBounds()) { measurables, c ->
+        val w = designWidth.roundToPx()
+        val p = measurables.first().measure(androidx.compose.ui.unit.Constraints(minWidth = w, maxWidth = w))
+        val scale = minOf(c.maxWidth.toFloat() / w, c.maxHeight.toFloat() / p.height.coerceAtLeast(1), 1.3f)
+        layout(c.maxWidth, c.maxHeight) {
+            val x = ((c.maxWidth - w * scale) / 2f).toInt()
+            p.placeWithLayer(x, 0) {
+                scaleX = scale
+                scaleY = scale
+                transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 0f)
+            }
+        }
+    }
 }

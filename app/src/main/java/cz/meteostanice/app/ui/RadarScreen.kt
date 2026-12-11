@@ -42,6 +42,12 @@ import cz.meteostanice.app.data.radar.ChmiRadar
 import cz.meteostanice.app.domain.Commute
 import cz.meteostanice.app.data.radar.RadarFrame
 import cz.meteostanice.app.data.radar.RadarState
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import kotlinx.coroutines.delay
 import org.maplibre.android.MapLibre
 import org.maplibre.android.camera.CameraPosition
@@ -102,21 +108,18 @@ fun RadarScreen(
     var playing by remember { mutableStateOf(false) }
     var index by remember { mutableIntStateOf(-1) }
     val frames = state.frames
+    // Animace proběhne jednou a zastaví se na posledním snímku (přání Radka).
     LaunchedEffect(playing, frames.size) {
-        if (!playing) {
-            index = state.latestIndex
-            return@LaunchedEffect
-        }
+        if (!playing) return@LaunchedEffect
         if (!state.animationLoaded) {
             onLoadAnimation()
             return@LaunchedEffect // po načtení se efekt spustí znovu (změní se počet snímků)
         }
-        var i = 0
-        while (true) {
+        for (i in frames.indices) {
             index = i
-            delay(if (i == frames.lastIndex) 1500 else if (i == state.latestIndex) 1000 else 500)
-            i = if (i >= frames.lastIndex) 0 else i + 1
+            if (i < frames.lastIndex) delay(if (i == state.latestIndex) 1200 else 700)
         }
+        playing = false
     }
     val frame: RadarFrame? = frames.getOrNull(index) ?: frames.getOrNull(state.latestIndex)
     var resetCamera by remember { mutableIntStateOf(0) }
@@ -135,20 +138,31 @@ fun RadarScreen(
                     Text("Radar ČHMÚ", style = MaterialTheme.typography.titleMedium)
                     Text(
                         frameLabel(frame),
-                        style = MaterialTheme.typography.bodySmall,
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.SemiBold,
                         color = if ((frame?.leadMinutes ?: 0) > 0) MaterialTheme.colorScheme.tertiary
                         else MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
                 TextButton(onClick = { resetCamera++ }) { Text("Výchozí") }
             }
+            TimeBar(
+                frames = frames,
+                shown = frames.indexOf(frame),
+                latestIndex = state.latestIndex,
+                playing = playing,
+                onPlay = { if (playing) playing = false else { index = 0; playing = true } },
+                onPick = { i -> playing = false; index = i },
+            )
             Box(
                 Modifier
                     .fillMaxWidth()
                     .weight(1f)
                     .clip(RoundedCornerShape(16.dp)),
             ) {
-                RadarMap(frame?.bitmap, lat, lon, resetCamera) { playing = !playing }
+                RadarMap(frame?.bitmap, lat, lon, resetCamera) {
+                    if (playing) playing = false else { index = 0; playing = true }
+                }
                 if (state.isLoading) {
                     CircularProgressIndicator(Modifier.align(Alignment.Center))
                 } else if (!playing && frames.isNotEmpty()) {
@@ -174,6 +188,79 @@ fun RadarScreen(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(bottom = 16.dp),
             )
+        }
+    }
+}
+
+private val BarGreen = Color(0xFF2E9E44)
+
+/**
+ * Lišta s časy snímků (přání Radka): okýnko právě zobrazeného snímku je zelené,
+ * „teď“ tučně orámované, předpověď světle fialová. Klepnutím na okýnko se ukáže ten snímek.
+ */
+@Composable
+private fun TimeBar(
+    frames: List<RadarFrame>,
+    shown: Int,
+    latestIndex: Int,
+    playing: Boolean,
+    onPlay: () -> Unit,
+    onPick: (Int) -> Unit,
+) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            if (playing) "■" else "▶",
+            fontSize = 18.sp,
+            color = Color.White,
+            textAlign = TextAlign.Center,
+            modifier = Modifier
+                .padding(end = 4.dp)
+                .size(width = 34.dp, height = 40.dp)
+                .background(BarGreen, RoundedCornerShape(6.dp))
+                .clickable(onClick = onPlay)
+                .wrapContentHeight(),
+        )
+        if (frames.size <= 1) {
+            Text(
+                "Klepni na ▶: načte se hodina zpět a předpověď na hodinu",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(start = 6.dp),
+            )
+        } else frames.forEachIndexed { i, f ->
+            val current = i == shown
+            val forecast = f.leadMinutes > 0
+            val bg = when {
+                current -> BarGreen
+                forecast -> Color(0xFFEDE3F7)
+                else -> MaterialTheme.colorScheme.surfaceVariant
+            }
+            val fg = if (current) Color.White else MaterialTheme.colorScheme.onSurface
+            val rel = when {
+                i == latestIndex -> "teď"
+                forecast -> "+${f.leadMinutes}"
+                else -> "−${(latestIndex - i) * 10}"
+            }
+            Column(
+                Modifier
+                    .weight(1f)
+                    .padding(horizontal = 1.dp)
+                    .height(40.dp)
+                    .background(bg, RoundedCornerShape(5.dp))
+                    .then(
+                        if (i == latestIndex) Modifier.border(2.dp, MaterialTheme.colorScheme.onSurface, RoundedCornerShape(5.dp))
+                        else Modifier,
+                    )
+                    .clickable { onPick(i) },
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center,
+            ) {
+                Text(
+                    clock.format(f.time.atZone(ZoneId.systemDefault())),
+                    fontSize = 10.sp, fontWeight = FontWeight.SemiBold, color = fg, maxLines = 1, softWrap = false,
+                )
+                Text(rel, fontSize = 9.sp, color = fg, maxLines = 1, softWrap = false)
+            }
         }
     }
 }

@@ -47,7 +47,8 @@ data class AppSettings(
     val offlineThreshold: Duration get() = Duration.ofMinutes(offlineMinutes.toLong())
 
     companion object {
-        const val DEFAULT_REFRESH_MINUTES = 5
+        /** Telefon 5 min, tablet 10 min (přání Radka) – viz productFlavors. */
+        const val DEFAULT_REFRESH_MINUTES = cz.meteostanice.app.BuildConfig.DEFAULT_REFRESH_MINUTES
         val REFRESH_RANGE = 2..60
         const val DEFAULT_OFFLINE_MINUTES = 15
         val OFFLINE_RANGE = 5..120

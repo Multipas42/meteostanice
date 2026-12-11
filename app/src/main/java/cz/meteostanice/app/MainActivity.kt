@@ -60,7 +60,9 @@ import cz.meteostanice.app.ui.MainViewModel
 import cz.meteostanice.app.ui.MeteostaniceTheme
 import cz.meteostanice.app.ui.SettingsActions
 import cz.meteostanice.app.ui.SettingsScreen
+import cz.meteostanice.app.ui.TabletScreen
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 /** Vždy nejnovější sestavení (GitHub Releases; telefon „nejnovejsi“, tablet „tablet“). */
@@ -69,6 +71,10 @@ private const val UPDATE_URL =
         BuildConfig.RELEASE_TAG + "/" + BuildConfig.APK_NAME
 
 private val updateChecker = GitHubUpdateChecker()
+
+/** Tabletová aplikace (Android 7, na výšku): všechny stanice najednou. */
+private val IS_TABLET = BuildConfig.FLAVOR == "tablet"
+private const val TABLET_STATIONS = 4
 
 
 /** Jediné místo, kde se podle nastavení vybírá zdroj dat. */
@@ -87,12 +93,13 @@ class MainActivity : ComponentActivity() {
         val radar = RadarRepository(cacheDir)
         val history = historyStore()
         CollectWorker.schedule(applicationContext)
-        val factory = viewModelFactory {
+        // Model pro jednu stanici; index = pevná stanice (tablet), null = vybraná (telefon).
+        fun factoryFor(index: Int?) = viewModelFactory {
             initializer {
                 lateinit var vm: MainViewModel
                 val repo = WeatherRepository(
                     sourceProvider = { sourceFor(vm.settings.value.source) },
-                    stationIdProvider = { vm.settings.value.stationId },
+                    stationIdProvider = { vm.stationId() },
                 )
                 vm = MainViewModel(
                     settingsRepository, repo, ForecastRepository(OpenMeteoForecastSource()),
@@ -100,19 +107,33 @@ class MainActivity : ComponentActivity() {
                     record = { o ->
                         lifecycleScope.launch(Dispatchers.IO) { history.append(o, HistoryOrigin.APP) }
                     },
-                    checkLatest = {
-                        compareVersions(updateChecker.latest(), BuildConfig.VERSION_CODE, BuildConfig.GIT_SHA)
+                    // kontrola verze jen jednou (telefon / první stanice tabletu)
+                    checkLatest = if ((index ?: 0) != 0) null else {
+                        { compareVersions(updateChecker.latest(), BuildConfig.VERSION_CODE, BuildConfig.GIT_SHA) }
                     },
+                    stationIndex = index,
                 )
                 vm
             }
         }
         setContent {
             MeteostaniceTheme {
-                val vm: MainViewModel = viewModel(factory = factory)
+                val vm: MainViewModel = viewModel(factory = factoryFor(if (IS_TABLET) 0 else null))
+                // Tablet: další stanice (2.–4.) mají vlastní modely, obnovují se samy.
+                val others: List<MainViewModel> = if (IS_TABLET) {
+                    (1 until TABLET_STATIONS).map { i -> viewModel(key = "stanice$i", factory = factoryFor(i)) }
+                } else emptyList()
+                val tabletVms = listOf(vm) + others
+                val stationCount by remember { vm.settings.map { it.stations.size } }.collectAsState(initial = 1)
                 val lifecycleOwner = LocalLifecycleOwner.current
                 LaunchedEffect(lifecycleOwner) {
                     lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) { vm.autoRefresh() }
+                }
+                others.forEachIndexed { k, m ->
+                    val active = k + 1 < stationCount
+                    LaunchedEffect(lifecycleOwner, active) {
+                        if (active) lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) { m.autoRefresh() }
+                    }
                 }
                 val scope = rememberCoroutineScope()
                 // Režim pro náhledovou stránku (snímky z emulátoru v GitHubu):
@@ -156,7 +177,25 @@ class MainActivity : ComponentActivity() {
                     Box(Modifier.fillMaxSize()) {
                         // Na radaru gesta patří mapě; zpět tlačítkem „‹ Počasí“.
                         HorizontalPager(pager, Modifier.fillMaxSize(), userScrollEnabled = pager.currentPage == 0) { page ->
-                            if (page == 0) {
+                            if (page == 0 && IS_TABLET) {
+                                val shown = tabletVms.take(stationCount.coerceIn(1, TABLET_STATIONS))
+                                val states = shown.map { m -> m.screen.collectAsState(initial = null).value }
+                                if (states.all { it != null }) {
+                                    TabletScreen(
+                                        stations = states.filterNotNull(),
+                                        onRefresh = { shown.forEach { m -> scope.launch { m.manualRefresh() } } },
+                                        onOpenSettings = { showSettings = true },
+                                        onOpenStation = { i ->
+                                            val id = shown[i].stationId()
+                                            startActivity(
+                                                Intent(Intent.ACTION_VIEW, Uri.parse("https://www.wunderground.com/dashboard/pws/$id")),
+                                            )
+                                        },
+                                        onUpdate = { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(UPDATE_URL))) },
+                                        updateStatus = updateStatus,
+                                    )
+                                }
+                            } else if (page == 0) {
                                 screen?.let {
                                     MainScreen(
                                         it,

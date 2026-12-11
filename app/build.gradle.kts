@@ -35,6 +35,7 @@ android {
             dimension = "zarizeni"
             buildConfigField("String", "RELEASE_TAG", "\"nejnovejsi\"")
             buildConfigField("String", "APK_NAME", "\"meteostanice.apk\"")
+            buildConfigField("int", "DEFAULT_REFRESH_MINUTES", "5")
         }
         create("tablet") {
             dimension = "zarizeni"
@@ -44,6 +45,7 @@ android {
             ndk { abiFilters += "armeabi-v7a" }
             buildConfigField("String", "RELEASE_TAG", "\"tablet\"")
             buildConfigField("String", "APK_NAME", "\"meteostanice-tablet.apk\"")
+            buildConfigField("int", "DEFAULT_REFRESH_MINUTES", "10")
         }
     }
 

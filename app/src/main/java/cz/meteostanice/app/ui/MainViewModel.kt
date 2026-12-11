@@ -37,12 +37,21 @@ class MainViewModel(
     private val record: (cz.meteostanice.app.domain.Observation) -> Unit = {},
     private val clock: () -> Instant = Instant::now,
     private val zone: ZoneId = ZoneId.systemDefault(),
+    /** Tablet: model pevně pro jednu stanici ze seznamu (index); null = vybraná stanice (telefon). */
+    private val stationIndex: Int? = null,
 ) : ViewModel() {
 
     val settings: StateFlow<AppSettings> =
         settingsFlow.stateIn(viewModelScope, SharingStarted.Eagerly, AppSettings())
 
     private val now = MutableStateFlow(clock())
+
+    /** Stanice, kterou tento model zobrazuje. */
+    private fun stationOf(s: AppSettings) =
+        stationIndex?.let { s.stations.getOrNull(it) } ?: s.station
+
+    /** ID stanice, kterou tento model stahuje. */
+    fun stationId(): String = stationOf(settings.value).id
 
     /** Poslední pokus o stažení (úspěšný i neúspěšný). */
     private val lastAttempt = MutableStateFlow<Instant?>(null)
@@ -53,8 +62,9 @@ class MainViewModel(
     val screen = combine(
         repository.state, now, settings, lastAttempt, forecastRepository.state,
     ) { state, t, s, attempt, fc ->
+        val st = stationOf(s)
         buildScreenState(
-            state, s.stationId, s.stationName, t, s.refreshInterval, s.windUnit, zone,
+            state, st.id, st.displayName, t, s.refreshInterval, s.windUnit, zone,
             s.offlineThreshold, nextAttemptAt = attempt?.plus(s.refreshInterval), forecast = fc,
         )
     }
@@ -78,7 +88,7 @@ class MainViewModel(
         }
         // Jiný zdroj nebo stanice = stará data neplatí, stáhne se hned znovu.
         viewModelScope.launch {
-            settings.map { it.source to it.stationId }.distinctUntilChanged().drop(1)
+            settings.map { it.source to stationOf(it).id }.distinctUntilChanged().drop(1)
                 .collect {
                     repository.reset()
                     lastAttemptAt = null
@@ -98,7 +108,7 @@ class MainViewModel(
             val last = lastAttemptAt
             // Zobrazená data jiné stanice (přepnutí, start aplikace) = stáhnout hned.
             val shown = repository.state.value.observation?.stationId
-            val otherStation = shown != null && shown != settings.value.stationId
+            val otherStation = shown != null && shown != stationId()
             val due = last == null || otherStation || elapsed(last) >= settings.value.refreshInterval
             if (due) refreshNow()
             // krátké kroky, aby se změna intervalu nebo zdroje projevila hned
