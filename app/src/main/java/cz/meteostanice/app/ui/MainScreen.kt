@@ -461,7 +461,8 @@ private fun Tile(
             Text(label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
             // jeden řádek; když se slovo nevejde (velké písmo v telefonu), písmo se zmenší
             ShrinkText(value, valueSize.toFloat(), FontWeight.SemiBold, Modifier.fillMaxWidth())
-            Spacer(Modifier.weight(1f))
+            // s ikonkou jde spodní řádek dolů (místo pro velkou ikonku), jinak hned pod hodnotu
+            if (icon.isNotEmpty()) Spacer(Modifier.weight(1f))
             // ikonka (oblačnost) vpravo dole, kde je místo – větší (přání Radka)
             Row(verticalAlignment = Alignment.Bottom) {
                 Text(
