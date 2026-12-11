@@ -215,7 +215,7 @@ private fun TimeBar(
             textAlign = TextAlign.Center,
             modifier = Modifier
                 .padding(end = 4.dp)
-                .size(width = 34.dp, height = 40.dp)
+                .size(width = 30.dp, height = 40.dp)
                 .background(BarGreen, RoundedCornerShape(6.dp))
                 .clickable(onClick = onPlay)
                 .wrapContentHeight(),
@@ -244,7 +244,7 @@ private fun TimeBar(
             Column(
                 Modifier
                     .weight(1f)
-                    .padding(horizontal = 1.dp)
+                    .padding(horizontal = 0.5.dp)
                     .height(40.dp)
                     .background(bg, RoundedCornerShape(5.dp))
                     .then(
@@ -257,7 +257,8 @@ private fun TimeBar(
             ) {
                 Text(
                     clock.format(f.time.atZone(ZoneId.systemDefault())),
-                    fontSize = 10.sp, fontWeight = FontWeight.SemiBold, color = fg, maxLines = 1, softWrap = false,
+                    fontSize = 10.sp, letterSpacing = (-0.4).sp, fontWeight = FontWeight.SemiBold, color = fg,
+                    maxLines = 1, softWrap = false,
                 )
                 Text(rel, fontSize = 9.sp, color = fg, maxLines = 1, softWrap = false)
             }

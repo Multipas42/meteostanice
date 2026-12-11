@@ -131,6 +131,8 @@ jobs:
           api-level: 24
           arch: x86_64
           target: google_apis
+          # Nexus 9 = 1536 × 2048 px, 320 dpi – stejně jako Asus ZenPad 3S 10
+          profile: Nexus 9
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
           script: bash tools/nahled/tablet.sh app/build/outputs/apk/tablet/debug/app-tablet-debug.apk
