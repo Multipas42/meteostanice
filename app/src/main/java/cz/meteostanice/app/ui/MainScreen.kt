@@ -729,7 +729,7 @@ private fun StationCell(state: ScreenState, onOpenStation: () -> Unit, modifier:
                         Modifier.weight(if (cols == 1) 0.8f else 1.1f).fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(gap),
                     ) {
-                        row.forEach { t -> TabletTile(t, Modifier.weight(1f).fillMaxHeight()) }
+                        row.forEach { t -> TabletTile(t, Modifier.weight(1f).fillMaxHeight(), bigIcon = cols == 1) }
                     }
                 }
             }
@@ -746,23 +746,42 @@ private data class TabletTileData(
 )
 
 @Composable
-private fun TabletTile(t: TabletTileData, modifier: Modifier) {
+private fun TabletTile(t: TabletTileData, modifier: Modifier, bigIcon: Boolean) {
     Surface(color = toneColor(t.tone), shape = RoundedCornerShape(12.dp), modifier = modifier) {
-        Column(Modifier.fillMaxSize().padding(horizontal = 8.dp, vertical = 4.dp)) {
-            FitText(t.label, Modifier.weight(0.28f).fillMaxWidth(), maxSp = 22f, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            // bez druhého řádku dostane hodnota i jeho místo
-            val hasSub = !t.sub.isNullOrEmpty()
-            Row(Modifier.weight(if (hasSub) 0.5f else 0.72f).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                FitText(t.value, Modifier.weight(1f).fillMaxHeight(), weight = FontWeight.SemiBold)
-                if (t.icon.isNotEmpty()) FitText(t.icon, Modifier.fillMaxHeight().aspectRatio(1f))
+        Row(Modifier.fillMaxSize().padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f).fillMaxHeight()) {
+                FitText(t.label, Modifier.weight(0.28f).fillMaxWidth(), maxSp = 22f, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                // bez druhého řádku dostane hodnota i jeho místo
+                val hasSub = !t.sub.isNullOrEmpty()
+                Row(Modifier.weight(if (hasSub) 0.5f else 0.72f).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    FitText(t.value, Modifier.weight(1f).fillMaxHeight(), weight = FontWeight.SemiBold)
+                    // na výšku zůstává ikonka vedle hodnoty (Radkovi stačí)
+                    if (!bigIcon && t.icon.isNotEmpty()) IconFill(t.icon, Modifier.fillMaxHeight().aspectRatio(1f))
+                }
+                if (hasSub) {
+                    FitText(
+                        t.sub.orEmpty(), Modifier.weight(0.22f).fillMaxWidth(), maxSp = 20f,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
-            if (hasSub) {
-                FitText(
-                    t.sub.orEmpty(), Modifier.weight(0.22f).fillMaxWidth(), maxSp = 20f,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
+            // ikonka (oblačnost) přes celou výšku dlaždice, co největší (přání Radka)
+            // na šířku přes celou výšku dlaždice, co největší (přání Radka)
+            if (bigIcon && t.icon.isNotEmpty()) IconFill(t.icon, Modifier.fillMaxHeight().aspectRatio(1.1f))
         }
+    }
+}
+
+/**
+ * Emoji ikonka vyplňující přidělený čtverec. Velikost se počítá z výšky,
+ * ne měřením textu (na Androidu 7 měření emoji nesedí a vycházela drobná).
+ */
+@Composable
+private fun IconFill(icon: String, modifier: Modifier) {
+    androidx.compose.foundation.layout.BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
+        val side = minOf(maxWidth, maxHeight)
+        val size = with(androidx.compose.ui.platform.LocalDensity.current) { (side * 0.78f).toSp() }
+        Text(icon, fontSize = size, lineHeight = size, maxLines = 1, softWrap = false)
     }
 }
 
@@ -777,7 +796,7 @@ private fun TabletTemperature(state: ScreenState, modifier: Modifier) {
             // jedna velikost písma pro celou tabulku: nejdelší řádek se musí vejít
             val longest = rows.maxByOrNull { rowText(it).length }?.let { rowText(it) } ?: "Předpověď"
             val sp = remember(longest, constraints.maxWidth, lineH) {
-                fitSp(measurer, longest, (constraints.maxWidth * 0.78f).toInt(), lineH, 1, 6f, 30f)
+                fitSp(measurer, longest, (constraints.maxWidth * 0.72f).toInt(), lineH, 1, 6f, 30f)
             }
             Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.SpaceEvenly) {
                 Text("Předpověď", fontSize = sp.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
@@ -827,7 +846,8 @@ private fun TabletTemperature(state: ScreenState, modifier: Modifier) {
     }
 }
 
-private fun rowText(r: ForecastRow) = "${r.time}  ${r.icon}  ${r.temperature}  ${r.precipitation}  ${r.wind}"
+// bez emoji (na Androidu 7 se špatně měří); sloupec s ikonkou má vlastní místo
+private fun rowText(r: ForecastRow) = "${r.time}  ${r.temperature}  ${r.precipitation}  ${r.wind}"
 
 @Composable
 private fun TabletWind(state: ScreenState, modifier: Modifier) {
