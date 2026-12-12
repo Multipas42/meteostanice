@@ -681,8 +681,9 @@ private fun StationCell(state: ScreenState, onOpenStation: () -> Unit, modifier:
             val cols = if (maxWidth / maxHeight < 0.5f) 1 else 2
             val gap = 6.dp
             Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(gap)) {
+                // jen název stanice, ID je v Nastavení (přání Radka)
                 FitText(
-                    state.stationTitle + " ↗", Modifier.weight(0.32f).fillMaxWidth().clickable(onClick = onOpenStation),
+                    state.stationTitle.substringBefore(" · ") + " ↗", Modifier.weight(0.32f).fillMaxWidth().clickable(onClick = onOpenStation),
                     weight = FontWeight.SemiBold, maxSp = 30f,
                 )
                 Row(Modifier.weight(0.2f).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -721,7 +722,12 @@ private fun StationCell(state: ScreenState, onOpenStation: () -> Unit, modifier:
                     ),
                     TabletTileData("Vlhkost", state.humidity, null),
                     TabletTileData("Rosný bod", state.dewPoint, null),
-                    TabletTileData("UV index", state.uvIndex, state.uvLevel),
+                    // hodnocení na stejném řádku, ať je číslo větší (přání Radka)
+                    TabletTileData(
+                        "UV index",
+                        if (state.uvLevel.isNullOrEmpty()) state.uvIndex else "${state.uvIndex} – ${state.uvLevel}",
+                        null,
+                    ),
                     TabletTileData("Tlak", state.pressure, null),
                 )
                 tiles.chunked(cols).forEach { row ->
@@ -861,7 +867,11 @@ private fun TabletWind(state: ScreenState, modifier: Modifier) {
         Row(Modifier.fillMaxSize().padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f).fillMaxHeight()) {
                 FitText("Vítr", Modifier.weight(0.22f).fillMaxWidth(), maxSp = 22f, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                FitText(withBoldSeparator(state.windSpeed), Modifier.weight(0.5f).fillMaxWidth(), weight = FontWeight.SemiBold)
+                // „obojí“ = m/s a km/h na dvou řádcích (jako v telefonu)
+                FitText(
+                    withBoldSeparator(state.windSpeed), Modifier.weight(0.5f).fillMaxWidth(), weight = FontWeight.SemiBold,
+                    maxLines = state.windSpeed.lines().size.coerceAtLeast(1),
+                )
                 FitText(
                     withBoldSeparator(state.windDetail.replace("\n", " · ")), Modifier.weight(0.28f).fillMaxWidth(), maxSp = 20f,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,

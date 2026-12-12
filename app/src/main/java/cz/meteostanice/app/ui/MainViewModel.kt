@@ -138,6 +138,13 @@ class MainViewModel(
     suspend fun manualRefresh() {
         val last = lastAttemptAt
         if (last != null && elapsed(last) < MIN_MANUAL_GAP) return
+        // stažením dolů se zkontroluje i nová verze aplikace (přání Radka)
+        checkLatest?.let { check ->
+            viewModelScope.launch {
+                val result = runCatching { check() }.getOrDefault(UpdateStatus.Unknown)
+                if (result != UpdateStatus.Unknown) updateStatus.value = result
+            }
+        }
         refreshNow()
     }
 
