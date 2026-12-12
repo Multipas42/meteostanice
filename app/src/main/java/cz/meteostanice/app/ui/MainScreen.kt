@@ -617,50 +617,76 @@ fun TabletScreen(
             onRefresh = onRefresh,
             modifier = Modifier.fillMaxSize().padding(padding),
         ) {
-            Column(Modifier.fillMaxSize().padding(horizontal = 8.dp, vertical = 6.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Meteostanice", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
-                    if (updateStatus is UpdateStatus.Available) {
+            // Obsah je posouvatelný (o nulu), jinak by gesto „stáhnout dolů“ nefungovalo.
+            androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
+                val h = maxHeight
+                Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+                    Box(Modifier.fillMaxWidth().height(h)) {
+                    Column(Modifier.fillMaxSize().padding(horizontal = 8.dp, vertical = 6.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("Meteostanice", style = MaterialTheme.typography.titleLarge)
+                    // viditelně: kdy se naposledy stahovalo a že jde obnovit stažením dolů
+                    val loading = stations.any { it.isLoading }
+                    var refreshedAt by remember { androidx.compose.runtime.mutableStateOf("") }
+                    androidx.compose.runtime.LaunchedEffect(loading) {
+                        if (!loading) refreshedAt = java.time.LocalTime.now().format(java.time.format.DateTimeFormatter.ofPattern("H:mm"))
+                    }
+                    Row(Modifier.weight(1f).padding(start = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                        if (loading) {
+                            androidx.compose.material3.CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+                            Spacer(Modifier.size(6.dp))
+                        }
                         Text(
-                            "Nová verze" + (updateStatus.version?.let { " $it" } ?: "") + " – klepni",
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.onError,
-                            modifier = Modifier
-                                .background(MaterialTheme.colorScheme.error, RoundedCornerShape(6.dp))
-                                .clickable(onClick = onUpdate)
-                                .padding(horizontal = 8.dp, vertical = 3.dp),
+                            if (loading) "obnovuji data…" else "↓ stažením dolů obnovíš · obnoveno $refreshedAt",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
                         )
                     }
-                    TextButton(onClick = onOpenSettings) { Text("Nastavení") }
-                }
-                // Na výšku mřížka 2 × 2, na šířku všechny vedle sebe (přání Radka).
-                androidx.compose.foundation.layout.BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
-                    val perRow = if (maxWidth > maxHeight) stations.size.coerceAtLeast(1) else 2
-                    Column(Modifier.fillMaxSize()) {
-                        stations.chunked(perRow).forEachIndexed { row, group ->
-                            Row(
-                                Modifier.weight(1f).fillMaxWidth().padding(vertical = 3.dp),
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            ) {
-                                group.forEachIndexed { col, st ->
-                                    val i = row * perRow + col
-                                    StationCell(st, { onOpenStation(i) }, Modifier.weight(1f).fillMaxHeight())
+                            if (updateStatus is UpdateStatus.Available) {
+                                Text(
+                                    "Nová verze" + (updateStatus.version?.let { " $it" } ?: "") + " – klepni",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onError,
+                                    modifier = Modifier
+                                        .background(MaterialTheme.colorScheme.error, RoundedCornerShape(6.dp))
+                                        .clickable(onClick = onUpdate)
+                                        .padding(horizontal = 8.dp, vertical = 3.dp),
+                                )
+                            }
+                            TextButton(onClick = onOpenSettings) { Text("Nastavení") }
+                        }
+                        // Na výšku mřížka 2 × 2, na šířku všechny vedle sebe (přání Radka).
+                        androidx.compose.foundation.layout.BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+                            val perRow = if (maxWidth > maxHeight) stations.size.coerceAtLeast(1) else 2
+                            Column(Modifier.fillMaxSize()) {
+                                stations.chunked(perRow).forEachIndexed { row, group ->
+                                    Row(
+                                        Modifier.weight(1f).fillMaxWidth().padding(vertical = 3.dp),
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    ) {
+                                        group.forEachIndexed { col, st ->
+                                            val i = row * perRow + col
+                                            StationCell(st, { onOpenStation(i) }, Modifier.weight(1f).fillMaxHeight())
+                                        }
+                                        repeat(perRow - group.size) { Spacer(Modifier.weight(1f)) }
+                                    }
                                 }
-                                repeat(perRow - group.size) { Spacer(Modifier.weight(1f)) }
                             }
                         }
+                        Text(
+                            "Verze ${BuildConfig.VERSION_NAME} (${BuildConfig.GIT_SHA}) · data: Weather Underground · " +
+                                "předpověď: ALADIN (ČHMÚ) přes Open-Meteo, CC BY 4.0 · stažením dolů obnovíš",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
+                            textAlign = TextAlign.Center,
+                            maxLines = 1,
+                        )
+                    }
                     }
                 }
-                Text(
-                    "Verze ${BuildConfig.VERSION_NAME} (${BuildConfig.GIT_SHA}) · data: Weather Underground · " +
-                        "předpověď: ALADIN (ČHMÚ) přes Open-Meteo, CC BY 4.0 · stažením dolů obnovíš",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
-                    textAlign = TextAlign.Center,
-                    maxLines = 1,
-                )
             }
         }
     }
