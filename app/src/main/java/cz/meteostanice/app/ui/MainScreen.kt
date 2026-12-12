@@ -778,10 +778,16 @@ private fun TabletTile(t: TabletTileData, modifier: Modifier, bigIcon: Boolean) 
  */
 @Composable
 private fun IconFill(icon: String, modifier: Modifier) {
-    androidx.compose.foundation.layout.BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
-        val side = minOf(maxWidth, maxHeight)
-        val size = with(androidx.compose.ui.platform.LocalDensity.current) { (side * 0.78f).toSp() }
-        Text(icon, fontSize = size, lineHeight = size, maxLines = 1, softWrap = false)
+    // Oblačnost kreslíme sami výraznými barvami s tmavým obrysem (emoji na Androidu 7 jsou bledé).
+    val kind = skyKindOf(icon)
+    if (kind != null) {
+        SkyIcon(kind, modifier.padding(2.dp))
+    } else {
+        androidx.compose.foundation.layout.BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
+            val side = minOf(maxWidth, maxHeight)
+            val size = with(androidx.compose.ui.platform.LocalDensity.current) { (side * 0.78f).toSp() }
+            Text(icon, fontSize = size, lineHeight = size, maxLines = 1, softWrap = false)
+        }
     }
 }
 
@@ -968,4 +974,81 @@ private fun ShrinkText(
             if (r.didOverflowWidth && size > sizeSp * 0.4f) size *= 0.92f else ready = true
         },
     )
+}
+
+private enum class SkyKind { SUN, PARTLY, CLOUD, MOON }
+
+private fun skyKindOf(icon: String): SkyKind? = when (icon) {
+    "☀️", "☀" -> SkyKind.SUN
+    "⛅" -> SkyKind.PARTLY
+    "☁️", "☁" -> SkyKind.CLOUD
+    "🌙" -> SkyKind.MOON
+    else -> null
+}
+
+private val SunFill = Color(0xFFFFB300)
+private val SunRay = Color(0xFFF57C00)
+private val SkyOutline = Color(0xFF263238)
+
+/** Výrazná kreslená ikonka oblačnosti: slunce, polojasno, mrak, měsíc. */
+@Composable
+private fun SkyIcon(kind: SkyKind, modifier: Modifier) {
+    Canvas(modifier) {
+        val d = size.minDimension
+        val o = Offset((size.width - d) / 2f, (size.height - d) / 2f)
+        val line = d * 0.045f
+        fun p(x: Float, y: Float) = Offset(o.x + x * d, o.y + y * d)
+
+        fun sun(cx: Float, cy: Float, r: Float) {
+            for (i in 0 until 8) {
+                val a = Math.toRadians(i * 45.0)
+                val c = kotlin.math.cos(a).toFloat()
+                val sn = kotlin.math.sin(a).toFloat()
+                drawLine(
+                    SunRay, p(cx + c * r * 1.3f, cy + sn * r * 1.3f), p(cx + c * r * 1.8f, cy + sn * r * 1.8f),
+                    strokeWidth = line * 1.6f, cap = StrokeCap.Round,
+                )
+            }
+            drawCircle(SkyOutline, radius = r * d + line, center = p(cx, cy))
+            drawCircle(SunFill, radius = r * d, center = p(cx, cy))
+        }
+
+        fun cloud(cx: Float, cy: Float, w: Float, fill: Color) {
+            // mrak = tři kruhy + zaoblený spodek; nejdřív obrys (o tloušťku větší), pak výplň
+            val parts = listOf(
+                Triple(cx - w * 0.22f, cy + w * 0.02f, w * 0.2f),
+                Triple(cx + 0.02f * w, cy - w * 0.1f, w * 0.27f),
+                Triple(cx + w * 0.26f, cy + w * 0.04f, w * 0.18f),
+            )
+            val baseTop = cy + w * 0.02f
+            val baseH = w * 0.2f
+            for (grow in listOf(line, 0f)) {
+                val col = if (grow > 0f) SkyOutline else fill
+                parts.forEach { (x, y, r) -> drawCircle(col, radius = r * d + grow, center = p(x, y)) }
+                drawRoundRect(
+                    col,
+                    topLeft = Offset(p(cx - w * 0.42f, baseTop).x - grow, p(0f, baseTop).y - grow),
+                    size = androidx.compose.ui.geometry.Size(w * 0.86f * d + 2 * grow, baseH * d + 2 * grow),
+                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(baseH * d / 2 + grow),
+                )
+            }
+        }
+
+        when (kind) {
+            SkyKind.SUN -> sun(0.5f, 0.5f, 0.24f)
+            SkyKind.PARTLY -> {
+                sun(0.36f, 0.36f, 0.19f)
+                cloud(0.56f, 0.62f, 0.78f, Color(0xFFF5F7F8))
+            }
+            SkyKind.CLOUD -> cloud(0.5f, 0.52f, 0.95f, Color(0xFF607D8B))
+            SkyKind.MOON -> {
+                val c = p(0.5f, 0.5f)
+                val r = 0.32f * d
+                drawCircle(SkyOutline, radius = r + line, center = c)
+                drawCircle(Color(0xFFFFD54F), radius = r, center = c)
+                // srpek: zakrýt kus kruhu barvou pozadí nelze (různé dlaždice) → tmavý stín
+                drawCircle(Color(0xFF37474F), radius = r * 0.86f, center = Offset(c.x + r * 0.45f, c.y - r * 0.3f))
+            }
+        }
+    }
 }

@@ -146,7 +146,10 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         // Tablet na stole: displej nezhasíná, místo toho se ztlumí (přání Radka).
-        if (IS_TABLET) window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        if (IS_TABLET) {
+            window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            window.decorView.keepScreenOn = true
+        }
         val settingsRepository = SettingsRepository(applicationContext.settingsStore)
         val radar = RadarRepository(cacheDir)
         val history = historyStore()
