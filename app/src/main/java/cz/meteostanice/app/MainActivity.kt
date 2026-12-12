@@ -76,6 +76,10 @@ private val updateChecker = GitHubUpdateChecker()
 /** Tabletová aplikace (Android 7, na výšku): všechny stanice najednou. */
 private val IS_TABLET = BuildConfig.FLAVOR == "tablet"
 private const val TABLET_STATIONS = 4
+/** Aplikace „Meteor - Aladin“ od Androworks (ID podle odkazu do Google Play). */
+private const val ALADIN_APP = "org.androworks.meteorgram"
+/** Web místo aplikace: ČHMÚ. */
+private const val FORECAST_WEB = "https://www.chmi.cz/"
 /** Po jak dlouhé době bez dotyku se tablet ztlumí. */
 private const val DIM_AFTER_MS = 60_000L
 
@@ -262,6 +266,7 @@ class MainActivity : ComponentActivity() {
                                         },
                                         onUpdate = { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(UPDATE_URL))) },
                                         updateStatus = updateStatus,
+                                        onOpenForecast = { openForecast() },
                                     )
                                 }
                             } else if (page == 0) {
@@ -277,6 +282,7 @@ class MainActivity : ComponentActivity() {
                                         stationLabels = settingsNow.stations.map { s -> s.label },
                                         selectedStation = settingsNow.selected,
                                         onSelectStation = { i -> scope.launch { vm.settingsRepository.selectStation(i) } },
+                                        onOpenForecast = { openForecast() },
                                         onOpenStation = {
                                             val id = vm.settings.value.stationId
                                             startActivity(
@@ -305,6 +311,19 @@ class MainActivity : ComponentActivity() {
             }
         }
     }
+}
+
+/**
+ * Klepnutí na předpověď: v telefonu Radkova aplikace Meteor - Aladin (Androworks),
+ * v tabletu (nebo když aplikace není) webová stránka ČHMÚ.
+ */
+private fun ComponentActivity.openForecast() {
+    if (!IS_TABLET) {
+        packageManager.getLaunchIntentForPackage(ALADIN_APP)?.let { launch ->
+            if (runCatching { startActivity(launch) }.isSuccess) return
+        }
+    }
+    runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(FORECAST_WEB))) }
 }
 
 /** Text do nastavení: kolik měření je uloženo a od kdy. */

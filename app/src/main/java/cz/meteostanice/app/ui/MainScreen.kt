@@ -102,6 +102,7 @@ fun MainScreen(
     stationLabels: List<String> = emptyList(),
     selectedStation: Int = 0,
     onSelectStation: (Int) -> Unit = {},
+    onOpenForecast: () -> Unit = {},
 ) {
     Scaffold { padding ->
         PullToRefreshBox(
@@ -117,7 +118,7 @@ fun MainScreen(
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 Header(state, onOpenSettings, updateStatus, onUpdate, onOpenStation, stationLabels, selectedStation, onSelectStation)
-                StationBody(state)
+                StationBody(state, onOpenForecast)
                 Spacer(Modifier.height(8.dp))
                 Footer(onUpdate, updateStatus)
             }
@@ -127,10 +128,10 @@ fun MainScreen(
 
 /** Obsah jedné stanice pod hlavičkou: teplota s předpovědí a všechny dlaždice (telefon i tablet). */
 @Composable
-internal fun StationBody(state: ScreenState) {
+internal fun StationBody(state: ScreenState, onOpenForecast: () -> Unit = {}) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         state.loadProblem?.let { LoadProblemBanner(it, state.loadReason, state.loadNext) }
-        TemperatureAndForecast(state)
+        TemperatureAndForecast(state, onOpenForecast)
         WindTile(state)
         // Pořadí podle Radka: srážky + záření, vlhkost + rosný bod, UV + tlak.
         Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -287,9 +288,10 @@ private fun Footer(onUpdate: () -> Unit, status: UpdateStatus) {
 
 /** Vlevo předpověď na nejbližší hodiny (2/3), tučná svislá čára, vpravo teplota a kolo (1/3). */
 @Composable
-private fun TemperatureAndForecast(state: ScreenState) {
+private fun TemperatureAndForecast(state: ScreenState, onOpenForecast: () -> Unit = {}) {
     Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(2f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        // klepnutím na předpověď se otevře Meteor - Aladin / web (přání Radka)
+        Column(Modifier.weight(2f).clickable(onClick = onOpenForecast), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(
                 "Předpověď",
                 style = MaterialTheme.typography.labelLarge,
@@ -610,6 +612,7 @@ fun TabletScreen(
     onOpenStation: (Int) -> Unit,
     onUpdate: () -> Unit,
     updateStatus: UpdateStatus,
+    onOpenForecast: () -> Unit = {},
 ) {
     Scaffold { padding ->
         PullToRefreshBox(
@@ -668,7 +671,7 @@ fun TabletScreen(
                                     ) {
                                         group.forEachIndexed { col, st ->
                                             val i = row * perRow + col
-                                            StationCell(st, { onOpenStation(i) }, Modifier.weight(1f).fillMaxHeight())
+                                            StationCell(st, { onOpenStation(i) }, Modifier.weight(1f).fillMaxHeight(), onOpenForecast)
                                         }
                                         repeat(perRow - group.size) { Spacer(Modifier.weight(1f)) }
                                     }
@@ -697,7 +700,7 @@ fun TabletScreen(
  * hodnoty je tak velké, jak dovolí místo (přání Radka: co největší čísla).
  */
 @Composable
-private fun StationCell(state: ScreenState, onOpenStation: () -> Unit, modifier: Modifier) {
+private fun StationCell(state: ScreenState, onOpenStation: () -> Unit, modifier: Modifier, onOpenForecast: () -> Unit = {}) {
     Surface(
         modifier = modifier.border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(14.dp)),
         shape = RoundedCornerShape(14.dp),
@@ -736,7 +739,7 @@ private fun StationCell(state: ScreenState, onOpenStation: () -> Unit, modifier:
                     }
                 }
                 // Důležité nahoře větší, vlhkost/rosný bod/UV/tlak menší po dvou (přání Radka).
-                TabletTemperature(state, Modifier.weight(if (cols == 1) 2.0f else 1.7f).fillMaxWidth())
+                TabletTemperature(state, Modifier.weight(if (cols == 1) 2.0f else 1.7f).fillMaxWidth(), onOpenForecast)
                 TabletWind(state, Modifier.weight(if (cols == 1) 1.5f else 1.25f).fillMaxWidth())
                 val hasSky = state.solarCondition.isNotEmpty()
                 val tiles = listOf(
@@ -836,9 +839,11 @@ private fun IconFill(icon: String, modifier: Modifier) {
 
 /** Předpověď (vlevo) a velká teplota s kolem (vpravo), vše podle dostupného místa. */
 @Composable
-private fun TabletTemperature(state: ScreenState, modifier: Modifier) {
+private fun TabletTemperature(state: ScreenState, modifier: Modifier, onOpenForecast: () -> Unit = {}) {
     Row(modifier) {
-        androidx.compose.foundation.layout.BoxWithConstraints(Modifier.weight(1.45f).fillMaxHeight()) {
+        androidx.compose.foundation.layout.BoxWithConstraints(
+            Modifier.weight(1.45f).fillMaxHeight().clickable(onClick = onOpenForecast),
+        ) {
             val rows = state.forecastRows.take(3) // na tabletu 3 hodiny, ať je písmo větší
             val measurer = androidx.compose.ui.text.rememberTextMeasurer()
             val lineH = constraints.maxHeight / (rows.size + 1).coerceAtLeast(2)
