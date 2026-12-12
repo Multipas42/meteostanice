@@ -38,6 +38,8 @@ data class AppSettings(
     /** Sledované stanice (nejméně jedna); [selected] je ta, která se právě zobrazuje. */
     val stations: List<Station> = DEFAULT_STATIONS,
     val selected: Int = 0,
+    /** Tablet: jas ztlumené obrazovky v % (stolní režim). */
+    val dimPercent: Int = DEFAULT_DIM_PERCENT,
 ) {
     val station: Station get() = stations.getOrElse(selected) { stations.first() }
     val stationId: String get() = station.id
@@ -51,6 +53,9 @@ data class AppSettings(
         const val DEFAULT_REFRESH_MINUTES = cz.meteostanice.app.BuildConfig.DEFAULT_REFRESH_MINUTES
         val REFRESH_RANGE = 2..60
         const val DEFAULT_OFFLINE_MINUTES = 15
+        /** Stolní režim tabletu: ztlumení na 20–40 % (přání Radka), výchozí 30 %. */
+        const val DEFAULT_DIM_PERCENT = 30
+        val DIM_RANGE = 5..60
         val OFFLINE_RANGE = 5..120
         const val DEFAULT_STATION_ID = "IBRNO343"
         const val DEFAULT_STATION_NAME = "Slezak Hill"

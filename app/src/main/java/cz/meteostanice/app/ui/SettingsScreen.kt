@@ -50,6 +50,7 @@ interface SettingsActions {
     fun setOfflineMinutes(v: Int)
     fun setApiKey(v: String)
     fun setStations(v: List<cz.meteostanice.app.settings.Station>)
+    fun setDimPercent(v: Int) {}
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -129,6 +130,19 @@ fun SettingsScreen(
                 hint = "Po kolika minutách bez nového měření se stanice označí jako offline.",
                 onDone = actions::setOfflineMinutes,
             )
+            // Jen tablet: stolní režim (displej nezhasíná, po minutě se ztlumí, ťuknutí rozsvítí)
+            if (cz.meteostanice.app.BuildConfig.FLAVOR == "tablet") {
+                HorizontalDivider()
+                MinutesSlider(
+                    title = "Ztlumený jas",
+                    value = settings.dimPercent,
+                    range = AppSettings.DIM_RANGE,
+                    hint = "Displej nezhasíná. Po minutě bez dotyku se ztlumí na tento jas, " +
+                        "ťuknutím se rozsvítí na minutu (první ťuknutí jen rozsvítí).",
+                    onDone = actions::setDimPercent,
+                    unit = "%",
+                )
+            }
             HorizontalDivider()
             Section("API klíč") {
                 var visible by remember { mutableStateOf(false) }
@@ -235,9 +249,9 @@ private fun Hint(text: String) = Text(
 
 /** Posuvník po celých minutách; uloží se až po puštění prstu. */
 @Composable
-private fun MinutesSlider(title: String, value: Int, range: IntRange, hint: String, onDone: (Int) -> Unit) {
+private fun MinutesSlider(title: String, value: Int, range: IntRange, hint: String, onDone: (Int) -> Unit, unit: String = "min") {
     var current by remember(value) { mutableFloatStateOf(value.toFloat()) }
-    Section("$title: ${current.roundToInt()} min") {
+    Section("$title: ${current.roundToInt()} $unit") {
         Slider(
             value = current,
             onValueChange = { current = it },

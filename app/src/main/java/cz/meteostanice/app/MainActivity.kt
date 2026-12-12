@@ -53,6 +53,7 @@ import cz.meteostanice.app.data.WeatherSource
 import cz.meteostanice.app.data.forecast.ForecastRepository
 import cz.meteostanice.app.data.forecast.OpenMeteoForecastSource
 import cz.meteostanice.app.domain.WindUnit
+import cz.meteostanice.app.settings.AppSettings
 import cz.meteostanice.app.settings.SettingsRepository
 import cz.meteostanice.app.settings.SourceType
 import cz.meteostanice.app.ui.MainScreen
@@ -75,6 +76,8 @@ private val updateChecker = GitHubUpdateChecker()
 /** Tabletová aplikace (Android 7, na výšku): všechny stanice najednou. */
 private val IS_TABLET = BuildConfig.FLAVOR == "tablet"
 private const val TABLET_STATIONS = 4
+/** Po jak dlouhé době bez dotyku se tablet ztlumí. */
+private const val DIM_AFTER_MS = 60_000L
 
 
 /** Jediné místo, kde se podle nastavení vybírá zdroj dat. */
@@ -86,13 +89,76 @@ private fun sourceFor(type: SourceType): WeatherSource = when (type) {
 }
 
 class MainActivity : ComponentActivity() {
+    // ---- Stolní režim (jen tablet) ----
+    /** Jas ztlumené obrazovky 0–1 (z nastavení). */
+    @Volatile private var dimLevel = AppSettings.DEFAULT_DIM_PERCENT / 100f
+    private var lastTouch = android.os.SystemClock.uptimeMillis()
+    private var dimmed = false
+    /** Ťuknutí, které jen rozsvítilo: celé gesto se dál nepředává. */
+    private var swallowGesture = false
+    private val dimHandler = android.os.Handler(android.os.Looper.getMainLooper())
+    private val dimCheck = object : Runnable {
+        override fun run() {
+            if (!dimmed && android.os.SystemClock.uptimeMillis() - lastTouch >= DIM_AFTER_MS) setDimmed(true)
+            dimHandler.postDelayed(this, 2_000)
+        }
+    }
+
+    private fun setDimmed(on: Boolean) {
+        dimmed = on
+        window.attributes = window.attributes.apply {
+            screenBrightness = if (on) dimLevel else android.view.WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
+        }
+    }
+
+    override fun dispatchTouchEvent(ev: android.view.MotionEvent): Boolean {
+        if (IS_TABLET) {
+            lastTouch = android.os.SystemClock.uptimeMillis()
+            if (ev.actionMasked == android.view.MotionEvent.ACTION_DOWN && dimmed) {
+                setDimmed(false)
+                swallowGesture = true
+            }
+            if (swallowGesture) {
+                if (ev.actionMasked == android.view.MotionEvent.ACTION_UP ||
+                    ev.actionMasked == android.view.MotionEvent.ACTION_CANCEL
+                ) swallowGesture = false
+                return true
+            }
+        }
+        return super.dispatchTouchEvent(ev)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (IS_TABLET) {
+            lastTouch = android.os.SystemClock.uptimeMillis()
+            setDimmed(false)
+            dimHandler.post(dimCheck)
+        }
+    }
+
+    override fun onPause() {
+        dimHandler.removeCallbacks(dimCheck)
+        super.onPause()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        // Tablet na stole: displej nezhasíná, místo toho se ztlumí (přání Radka).
+        if (IS_TABLET) window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         val settingsRepository = SettingsRepository(applicationContext.settingsStore)
         val radar = RadarRepository(cacheDir)
         val history = historyStore()
         CollectWorker.schedule(applicationContext)
+        if (IS_TABLET) {
+            lifecycleScope.launch {
+                settingsRepository.settings.collect { s ->
+                    dimLevel = s.dimPercent / 100f
+                    if (dimmed) setDimmed(true) // nový jas hned platí
+                }
+            }
+        }
         // Model pro jednu stanici; index = pevná stanice (tablet), null = vybraná (telefon).
         fun factoryFor(index: Int?) = viewModelFactory {
             initializer {
@@ -296,4 +362,5 @@ private fun actionsFor(repo: SettingsRepository, scope: CoroutineScope) = object
     override fun setOfflineMinutes(v: Int) { scope.launch { repo.setOfflineMinutes(v) } }
     override fun setApiKey(v: String) { scope.launch { repo.setApiKey(v) } }
     override fun setStations(v: List<cz.meteostanice.app.settings.Station>) { scope.launch { repo.setStations(v) } }
+    override fun setDimPercent(v: Int) { scope.launch { repo.setDimPercent(v) } }
 }

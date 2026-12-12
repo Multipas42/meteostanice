@@ -23,6 +23,7 @@ class SettingsRepository(private val store: DataStore<Preferences>) {
         val STATIONS = stringPreferencesKey("stations")
         val SELECTED = intPreferencesKey("selected_station")
         val DEFAULTS_SEEN = intPreferencesKey("stations_defaults_version")
+        val DIM = intPreferencesKey("dim_percent")
     }
 
     val settings: Flow<AppSettings> = store.data.map { p ->
@@ -35,6 +36,7 @@ class SettingsRepository(private val store: DataStore<Preferences>) {
             apiKey = p[Keys.API_KEY] ?: d.apiKey,
             stations = stationsFrom(p),
             selected = (p[Keys.SELECTED] ?: 0).coerceIn(0, stationsFrom(p).lastIndex),
+            dimPercent = (p[Keys.DIM] ?: d.dimPercent).coerceIn(AppSettings.DIM_RANGE),
         )
     }
 
@@ -60,6 +62,7 @@ class SettingsRepository(private val store: DataStore<Preferences>) {
     suspend fun setOfflineMinutes(v: Int) =
         store.edit { it[Keys.OFFLINE] = v.coerceIn(AppSettings.OFFLINE_RANGE) }
     suspend fun setApiKey(v: String) = store.edit { it[Keys.API_KEY] = v.trim() }
+    suspend fun setDimPercent(v: Int) = store.edit { it[Keys.DIM] = v.coerceIn(AppSettings.DIM_RANGE) }
     /** Uloží seznam stanic (prázdná ID se zahodí; prázdný seznam = výchozí). */
     suspend fun setStations(list: List<Station>) = store.edit {
         val clean = list.map { s -> Station(s.label.trim(), s.id.trim().uppercase(), s.name.trim()) }
