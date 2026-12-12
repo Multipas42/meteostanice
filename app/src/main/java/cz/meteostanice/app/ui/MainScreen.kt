@@ -735,8 +735,9 @@ private fun StationCell(state: ScreenState, onOpenStation: () -> Unit, modifier:
                         FitText(it, Modifier.padding(horizontal = 6.dp), maxSp = 20f, color = MaterialTheme.colorScheme.onErrorContainer)
                     }
                 }
+                // Důležité nahoře větší, vlhkost/rosný bod/UV/tlak menší po dvou (přání Radka).
                 TabletTemperature(state, Modifier.weight(if (cols == 1) 2.0f else 1.7f).fillMaxWidth())
-                TabletWind(state, Modifier.weight(if (cols == 1) 1.15f else 1.1f).fillMaxWidth())
+                TabletWind(state, Modifier.weight(if (cols == 1) 1.5f else 1.25f).fillMaxWidth())
                 val hasSky = state.solarCondition.isNotEmpty()
                 val tiles = listOf(
                     TabletTileData("Srážky", state.precipRate, state.precipTotal, state.rainTone),
@@ -756,12 +757,22 @@ private fun StationCell(state: ScreenState, onOpenStation: () -> Unit, modifier:
                     ),
                     TabletTileData("Tlak", state.pressure, null),
                 )
-                tiles.chunked(cols).forEach { row ->
+                // horní dvě (srážky, oblačnost): na šířku každá zvlášť, na výšku vedle sebe
+                tiles.take(2).chunked(cols).forEach { row ->
                     Row(
-                        Modifier.weight(if (cols == 1) 0.8f else 1.1f).fillMaxWidth(),
+                        Modifier.weight(if (cols == 1) 1.1f else 1.3f).fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(gap),
                     ) {
                         row.forEach { t -> TabletTile(t, Modifier.weight(1f).fillMaxHeight(), bigIcon = cols == 1) }
+                    }
+                }
+                // spodní čtyři vždy po dvou, menší
+                tiles.drop(2).chunked(2).forEach { row ->
+                    Row(
+                        Modifier.weight(if (cols == 1) 0.75f else 0.85f).fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(gap),
+                    ) {
+                        row.forEach { t -> TabletTile(t, Modifier.weight(1f).fillMaxHeight(), bigIcon = false) }
                     }
                 }
             }
@@ -828,7 +839,7 @@ private fun IconFill(icon: String, modifier: Modifier) {
 private fun TabletTemperature(state: ScreenState, modifier: Modifier) {
     Row(modifier) {
         androidx.compose.foundation.layout.BoxWithConstraints(Modifier.weight(1.45f).fillMaxHeight()) {
-            val rows = state.forecastRows
+            val rows = state.forecastRows.take(3) // na tabletu 3 hodiny, ať je písmo větší
             val measurer = androidx.compose.ui.text.rememberTextMeasurer()
             val lineH = constraints.maxHeight / (rows.size + 1).coerceAtLeast(2)
             // jedna velikost písma pro celou tabulku: nejdelší řádek se musí vejít
