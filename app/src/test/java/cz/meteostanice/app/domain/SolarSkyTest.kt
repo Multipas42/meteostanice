@@ -40,4 +40,28 @@ class SolarSkyTest {
         assertEquals(SkyCondition.NIGHT, e.condition)
         assertNull(e.percentOfClear)
     }
+
+    // 13. 12. v Brně: slunce zapadá kolem 15:58 SEČ (14:58 UTC), pod 5° je už od ~15:10.
+    @Test fun afternoonLowSunIsSunsetNotNight() {
+        val e = SolarSky.estimate(5.0, lat, lon, Instant.parse("2026-12-13T14:20:00Z"))
+        assertEquals(SkyCondition.SUNSET, e.condition)
+        val sunset = e.eventTime!!
+        assert(sunset.isAfter(Instant.parse("2026-12-13T14:50:00Z")) && sunset.isBefore(Instant.parse("2026-12-13T15:05:00Z"))) {
+            "západ $sunset"
+        }
+    }
+
+    @Test fun afterSunsetIsDusk() {
+        assertEquals(SkyCondition.DUSK, SolarSky.estimate(0.0, lat, lon, Instant.parse("2026-12-13T15:15:00Z")).condition)
+    }
+
+    @Test fun morningLowSunIsSunrise() {
+        val e = SolarSky.estimate(5.0, lat, lon, Instant.parse("2026-12-13T07:00:00Z"))
+        assertEquals(SkyCondition.SUNRISE, e.condition)
+        assert(e.eventTime!!.isBefore(Instant.parse("2026-12-13T07:00:00Z")))
+    }
+
+    @Test fun beforeSunriseIsDawn() {
+        assertEquals(SkyCondition.DAWN, SolarSky.estimate(0.0, lat, lon, Instant.parse("2026-12-13T06:20:00Z")).condition)
+    }
 }

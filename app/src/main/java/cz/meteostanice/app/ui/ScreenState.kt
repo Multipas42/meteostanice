@@ -238,15 +238,16 @@ fun buildScreenState(
         uvIndex = formatNumber(o?.uvIndex, 0),
         uvLevel = o?.uvIndex?.let { uvLevel(it) } ?: "",
         solar = "${formatNumber(o?.solarRadiationWm2, 1)} W/m²",
-        solarSub = sky?.let { e -> e.condition.label + (e.percentOfClear?.let { " · $it % jasna" } ?: "") } ?: "",
+        solarSub = sky?.let { e -> skyLabel(e, ::time) + (e.percentOfClear?.let { " · $it % jasna" } ?: "") } ?: "",
         solarIcon = sky?.condition?.icon ?: "",
-        solarCondition = sky?.condition?.label ?: "",
+        solarCondition = sky?.let { skyLabel(it, ::time) } ?: "",
         solarPercent = sky?.percentOfClear?.let { "$it % jasna" } ?: "",
         solarTone = when (sky?.condition) {
             SkyCondition.SUNNY -> TileTone.YELLOW
             SkyCondition.PARTLY -> TileTone.BLUE
             SkyCondition.OVERCAST -> TileTone.GREY
-            SkyCondition.NIGHT, null -> TileTone.NEUTRAL
+            SkyCondition.SUNSET, SkyCondition.SUNRISE -> TileTone.YELLOW
+            SkyCondition.DUSK, SkyCondition.DAWN, SkyCondition.NIGHT, null -> TileTone.NEUTRAL
         },
         isLoading = state.isLoading,
         forecastRows = forecastRows,
@@ -255,3 +256,11 @@ fun buildScreenState(
         freezing = o?.temperatureC?.let { it < -0.05 } == true,
     )
 }
+
+/** Popisek stavu oblohy; u východu a západu i s časem („zapadá v 15:58“). */
+internal fun skyLabel(e: cz.meteostanice.app.domain.SkyEstimate, time: (java.time.Instant) -> String): String =
+    when (e.condition) {
+        SkyCondition.SUNSET, SkyCondition.SUNRISE ->
+            e.eventTime?.let { "${e.condition.label} v ${time(it)}" } ?: e.condition.label
+        else -> e.condition.label
+    }

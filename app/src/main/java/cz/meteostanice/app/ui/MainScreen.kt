@@ -1028,13 +1028,14 @@ private fun ShrinkText(
     )
 }
 
-private enum class SkyKind { SUN, PARTLY, CLOUD, MOON }
+private enum class SkyKind { SUN, PARTLY, CLOUD, MOON, HORIZON }
 
 private fun skyKindOf(icon: String): SkyKind? = when (icon) {
     "☀️", "☀" -> SkyKind.SUN
     "⛅" -> SkyKind.PARTLY
     "☁️", "☁" -> SkyKind.CLOUD
-    "🌙" -> SkyKind.MOON
+    "🌙", "🌆", "🌄" -> SkyKind.MOON
+    "🌇", "🌅" -> SkyKind.HORIZON
     else -> null
 }
 
@@ -1088,6 +1089,16 @@ private fun SkyIcon(kind: SkyKind, modifier: Modifier) {
 
         when (kind) {
             SkyKind.SUN -> sun(0.5f, 0.5f, 0.24f)
+            SkyKind.HORIZON -> {
+                // slunce napůl nad obzorem (východ / západ)
+                sun(0.5f, 0.62f, 0.22f)
+                drawRect(
+                    Color(0xFF8D6E63),
+                    topLeft = p(0.05f, 0.64f),
+                    size = androidx.compose.ui.geometry.Size(0.9f * d, 0.3f * d),
+                )
+                drawLine(SkyOutline, p(0.05f, 0.64f), p(0.95f, 0.64f), strokeWidth = line * 1.4f, cap = StrokeCap.Round)
+            }
             SkyKind.PARTLY -> {
                 sun(0.36f, 0.36f, 0.19f)
                 cloud(0.56f, 0.62f, 0.78f, Color(0xFFF5F7F8))
