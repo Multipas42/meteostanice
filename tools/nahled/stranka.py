@@ -6,7 +6,7 @@ log = subprocess.run(["git", "log", "-15", "--pretty=%cd|%s", "--date=format:%d.
                      capture_output=True, text=True).stdout.strip().splitlines()
 zmeny = "".join(f"<li><span>{html.escape(l.split('|',1)[0])}</span> {html.escape(l.split('|',1)[1])}</li>" for l in log)
 # (soubor, popisek, ID stanice na WU – odkaz se otevře v nové záložce)
-snimky = [("domov", "Domov", "IBRNO343"), ("prace", "Práce", "IBRNO816"), ("luha", "Luha", "IPOZLO9"),
+snimky = [("domov", "Doma", "IBRNO343"), ("prace", "Práce", "IBRNO816"), ("luha", "Luha", "IPOZLO9"),
           ("okrou", "Okrou", "IJIHLA105")]
 def popisek(t, sid):
     if not sid: return t

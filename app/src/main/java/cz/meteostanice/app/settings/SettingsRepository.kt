@@ -2,6 +2,7 @@ package cz.meteostanice.app.settings
 
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
@@ -23,6 +24,7 @@ class SettingsRepository(private val store: DataStore<Preferences>) {
         val STATIONS = stringPreferencesKey("stations")
         val SELECTED = intPreferencesKey("selected_station")
         val DEFAULTS_SEEN = intPreferencesKey("stations_defaults_version")
+        val HOME_RENAMED = booleanPreferencesKey("home_label_renamed")
         val DIM = intPreferencesKey("dim_percent")
     }
 
@@ -40,9 +42,10 @@ class SettingsRepository(private val store: DataStore<Preferences>) {
         )
     }
 
-    /** Seznam stanic; starší verze měla jednu stanici (station_id/name) → ta se stane „Domovem“. */
+    /** Seznam stanic; starší verze měla jednu stanici (station_id/name) → ta se stane stanicí „Doma“. */
     private fun stationsFrom(p: Preferences): List<Station> {
-        p[Keys.STATIONS]?.let { StationCodec.decode(it) }?.takeIf { it.isNotEmpty() }?.let { saved ->
+        p[Keys.STATIONS]?.let { StationCodec.decode(it) }?.takeIf { it.isNotEmpty() }?.let { stored ->
+            val saved = if (p[Keys.HOME_RENAMED] == true) stored else renameHome(stored)
             // Nové výchozí stanice doplnit jen jednou; když je pak Radek odebere, už se nevrátí.
             if ((p[Keys.DEFAULTS_SEEN] ?: 1) >= AppSettings.DEFAULTS_VERSION) return saved
             val upgraded = saved.map { st -> AppSettings.REPLACED_IDS[st.id]?.let { st.copy(id = it) } ?: st }
@@ -52,7 +55,12 @@ class SettingsRepository(private val store: DataStore<Preferences>) {
         val d = AppSettings.DEFAULT_STATIONS
         val oldId = p[Keys.STATION_ID]?.takeIf { it.isNotBlank() } ?: return d
         val oldName = p[Keys.STATION_NAME]?.takeIf { it.isNotBlank() }.orEmpty()
-        return listOf(Station("Domov", oldId, oldName)) + d.drop(1)
+        return listOf(Station(AppSettings.HOME_LABEL, oldId, oldName)) + d.drop(1)
+    }
+
+    /** Dřív uložený výchozí popisek „Domov“ → „Doma“; vlastní popisky zůstanou. Po uložení seznamu už neplatí. */
+    private fun renameHome(list: List<Station>): List<Station> = list.mapIndexed { i, st ->
+        if (i == 0 && st.label == AppSettings.OLD_HOME_LABEL) st.copy(label = AppSettings.HOME_LABEL) else st
     }
 
     suspend fun setSource(v: SourceType) = store.edit { it[Keys.SOURCE] = v.name }
@@ -70,6 +78,7 @@ class SettingsRepository(private val store: DataStore<Preferences>) {
             .take(AppSettings.MAX_STATIONS)
         it[Keys.STATIONS] = StationCodec.encode(clean.ifEmpty { AppSettings.DEFAULT_STATIONS })
         it[Keys.DEFAULTS_SEEN] = AppSettings.DEFAULTS_VERSION
+        it[Keys.HOME_RENAMED] = true
         val sel = it[Keys.SELECTED] ?: 0
         if (sel > clean.lastIndex) it[Keys.SELECTED] = 0
     }

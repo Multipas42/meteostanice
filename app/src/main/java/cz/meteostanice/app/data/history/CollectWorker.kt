@@ -24,7 +24,7 @@ class CollectWorker(context: Context, params: WorkerParameters) : CoroutineWorke
     override suspend fun doWork(): Result {
         val settings = SettingsRepository(applicationContext.settingsStore).settings.first()
         if (settings.source == SourceType.DEMO) return Result.success()
-        // Všechny sledované stanice (Domov, Práce, chaty…); chyba u jedné nezastaví ostatní.
+        // Všechny sledované stanice (Doma, Práce, chaty…); chyba u jedné nezastaví ostatní.
         for (station in settings.stations) {
             try {
                 val o = publicPageSource.fetchCurrent(station.id)

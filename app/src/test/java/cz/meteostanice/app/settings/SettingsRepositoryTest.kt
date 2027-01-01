@@ -1,6 +1,9 @@
 package cz.meteostanice.app.settings
 
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
 import cz.meteostanice.app.domain.WindUnit
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -17,10 +20,15 @@ import org.junit.rules.TemporaryFolder
 class SettingsRepositoryTest {
     @get:Rule val tmp = TemporaryFolder()
     private val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
-    private val repo by lazy {
-        SettingsRepository(
-            PreferenceDataStoreFactory.create(scope = scope) { tmp.newFile("settings.preferences_pb") }
-        )
+    private val store by lazy {
+        PreferenceDataStoreFactory.create(scope = scope) { tmp.newFile("settings.preferences_pb") }
+    }
+    private val repo by lazy { SettingsRepository(store) }
+
+    /** Seznam uložený starší verzí aplikace (před přejmenováním „Domov“ na „Doma“). */
+    private suspend fun saveLikeOldVersion(list: List<Station>) = store.edit {
+        it[stringPreferencesKey("stations")] = StationCodec.encode(list)
+        it[intPreferencesKey("stations_defaults_version")] = AppSettings.DEFAULTS_VERSION
     }
 
     @After fun tearDown() = scope.cancel()
@@ -58,11 +66,24 @@ class SettingsRepositoryTest {
         assertEquals(SourceType.PUBLIC_PAGE, repo.settings.first().source)
     }
 
+    @Test fun savedOldHomeLabelBecomesDoma() = runBlocking {
+        saveLikeOldVersion(listOf(Station("Domov", "IBRNO343", "Slezak Hill"), Station("Práce", "IBRNO816")))
+        val s = repo.settings.first()
+        assertEquals(listOf("Doma", "Práce"), s.stations.map { it.label })
+        assertEquals("IBRNO343", s.stationId)
+        assertEquals("Slezak Hill", s.stationName)
+    }
+
+    @Test fun customHomeLabelIsKept() = runBlocking {
+        saveLikeOldVersion(listOf(Station("Slezáková", "IBRNO343")))
+        assertEquals(listOf("Slezáková"), repo.settings.first().stations.map { it.label })
+    }
+
     @Test fun blankStationsFallBackToDefault() = runBlocking {
         repo.setStations(listOf(Station("Domov", "   ")))
         val s = repo.settings.first()
         assertEquals("IBRNO343", s.stationId)
-        assertEquals(listOf("Domov", "Práce", "Luha", "Okrou"), s.stations.map { it.label })
+        assertEquals(listOf("Doma", "Práce", "Luha", "Okrou"), s.stations.map { it.label })
         assertEquals("IBRNO816", s.stations[1].id)
         assertEquals("IJIHLA105", s.stations[3].id)
     }

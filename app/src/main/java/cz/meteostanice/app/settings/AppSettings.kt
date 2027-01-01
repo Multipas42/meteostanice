@@ -10,7 +10,7 @@ enum class SourceType(val label: String, val available: Boolean) {
     API("API s klíčem (později)", false),
 }
 
-/** Jedna sledovaná stanice: popisek přepínače (Domov, Práce, Chata…), ID na WU a název. */
+/** Jedna sledovaná stanice: popisek přepínače (Doma, Práce, Chata…), ID na WU a název. */
 data class Station(val label: String, val id: String, val name: String = "") {
     /** Název k zobrazení; když ho stanice nemá, použije se ID. */
     val displayName: String get() = name.ifBlank { id }
@@ -60,9 +60,12 @@ data class AppSettings(
         const val DEFAULT_STATION_ID = "IBRNO343"
         const val DEFAULT_STATION_NAME = "Slezak Hill"
         const val MAX_STATIONS = 8
-        /** Domov = stanice kamaráda, Práce = nejbližší veřejná stanice u Jahodové (přání Radka). */
+        /** Popisek první stanice (přání Radka 1. 1. 2027); dřív se jmenovala [OLD_HOME_LABEL]. */
+        const val HOME_LABEL = "Doma"
+        const val OLD_HOME_LABEL = "Domov"
+        /** Doma = stanice kamaráda, Práce = nejbližší veřejná stanice u Jahodové (přání Radka). */
         val DEFAULT_STATIONS = listOf(
-            Station("Domov", DEFAULT_STATION_ID, DEFAULT_STATION_NAME),
+            Station(HOME_LABEL, DEFAULT_STATION_ID, DEFAULT_STATION_NAME),
             Station("Práce", "IBRNO816", ""),
             Station("Luha", "IPOZLO9", "Luha"),
             Station("Okrou", "IJIHLA105", "Okrou"),

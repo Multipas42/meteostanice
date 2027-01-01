@@ -8,7 +8,7 @@ idx = open(os.path.join(site, "index.html"), encoding="utf-8").read()
 nadpis = re.search(r"<h1>(.*?)</h1>", idx).group(1)
 meta = re.search(r'<div class="meta">(.*?)</div>', idx).group(1)
 zmeny = re.search(r"<ul>(.*?)</ul>", idx, re.S).group(1)
-snimky = [("domov", "Domov", "IBRNO343"), ("prace", "Práce", "IBRNO816"),
+snimky = [("domov", "Doma", "IBRNO343"), ("prace", "Práce", "IBRNO816"),
           ("luha", "Luha", "IPOZLO9"), ("okrou", "Okrou", "IJIHLA105")]
 APK = "https://github.com/Multipas42/meteostanice/releases/download/nejnovejsi/meteostanice.apk"
 

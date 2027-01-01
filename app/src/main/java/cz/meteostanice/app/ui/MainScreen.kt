@@ -183,7 +183,7 @@ private fun Header(
             )
             TextButton(onClick = onOpenSettings) { Text("Nastavení") }
         }
-        // Přepínače stanic (Domov, Práce, později chaty).
+        // Přepínače stanic (Doma, Práce, později chaty).
         if (stationLabels.size > 1) {
             Row(
                 Modifier.horizontalScroll(rememberScrollState()),
